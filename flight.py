@@ -1,1 +1,121 @@
+# flight.py
+# Clase Flight y funciones para trabajar con listas de vuelos.
+
+
+class Flight:
+    def __init__(self, ID, departureAirport, arrivalAirport,
+                 departureTime, arrivalTime, passengers=0):
+        self.ID = ID                                # texto
+        self.departureAirport = departureAirport    # código ICAO
+        self.arrivalAirport = arrivalAirport        # código ICAO
+        self.departureTime = departureTime          # "HH:MM"
+        self.arrivalTime = arrivalTime              # "HH:MM"
+        self.passengers = passengers                # entero
+
+
+def PrintFlight(flight):
+    # Escribe en consola los datos del vuelo
+    print(flight.ID, flight.departureAirport, flight.arrivalAirport,
+          flight.departureTime, flight.arrivalTime, flight.passengers)
+
+
+def TimeToMinutes(time):
+    # Convierte "hh:mm" en minutos desde las 00:00
+    trozos = time.split(":")
+    return int(trozos[0]) * 60 + int(trozos[1])
+
+
+def FlightDuration(flight):
+    # Devuelve la duración en minutos.
+    # Si llega antes de la hora de salida es que pasa la medianoche.
+    salida = TimeToMinutes(flight.departureTime)
+    llegada = TimeToMinutes(flight.arrivalTime)
+    if llegada < salida:
+        llegada = llegada + 24 * 60
+    return llegada - salida
+
+
+def CorrectTime(time):
+    # Devuelve True si el texto tiene el formato HH:MM
+    if len(time) != 5 or time[2] != ":":
+        return False
+    if not time[0:2].isdigit() or not time[3:5].isdigit():
+        return False
+    return int(time[0:2]) < 24 and int(time[3:5]) < 60
+
+
+def LoadFlights(filename):
+    # Lee el fichero línea a línea y devuelve la lista de vuelos lee el formato de cada línea: ID TIMD TIMA DEPT ARRV PASSS i si el fichero no existe devuelve una lista vacía laas líneas sin el formato correcto se ignoran.
+    flights = []
+    try:
+        F = open(filename, "r")
+    except:
+        return flights
+
+    line = F.readline()
+    while line != "":                  # "" quiere decir que ya no hay más líneas
+        trozos = line.split()
+        if len(trozos) == 6 and CorrectTime(trozos[1]) and CorrectTime(trozos[2]) and trozos[5].isdigit():
+            flights.append(Flight(trozos[0], trozos[3], trozos[4],
+                                  trozos[1], trozos[2], int(trozos[5])))
+        line = F.readline()
+    F.close()
+    return flights
+
+
+def SaveFlights(flights, filename):
+    # Guarda la lista de vuelos en el fichero, con el mismo formato
+    F = open(filename, "w")
+    F.write("ID TIMD TIMA DEPT ARRV PASS\n")
+    for f in flights:
+        F.write(f.ID + " " + f.departureTime + " " + f.arrivalTime + " " +
+                f.departureAirport + " " + f.arrivalAirport + " " +
+                str(f.passengers) + "\n")
+    F.close()
+
+
+def PrintFlights(flights):
+    # Escribe en consola todos los vuelos de la lista
+    for f in flights:
+        PrintFlight(f)
+
+
+def AddFlight(flights, flight):
+    # Añade el vuelo a la lista
+    flights.append(flight)
+
+
+def RemoveFlight(flights, ID):
+    # Elimina el vuelo con ese ID.
+    # Devuelve 0 si lo ha eliminado y -1 si no estaba en la lista.
+    i = 0
+    while i < len(flights):
+        if flights[i].ID == ID:
+            del flights[i]
+            return 0
+        i = i + 1
+    return -1
+
+
+# test section
+if __name__ == "__main__":
+    flight = Flight("A11", "LEBL", "EGLL", "12:30", "14:30", 135)
+    PrintFlight(flight)
+    print(FlightDuration(flight))
+
+    print("--- Cargamos el fichero ---")
+    flights = LoadFlights("operations.txt")
+    PrintFlights(flights)
+
+    print("--- Fichero que no existe ---")
+    print(LoadFlights("noexiste.txt"))
+
+    print("--- Añadimos A11 y eliminamos el 100 ---")
+    AddFlight(flights, flight)
+    print(RemoveFlight(flights, "100"))
+    print(RemoveFlight(flights, "999"))     # no existe: devuelve -1
+
+    print("--- Guardamos y volvemos a cargar ---")
+    SaveFlights(flights, "prueba_vuelos.txt")
+    PrintFlights(LoadFlights("prueba_vuelos.txt"))
 
