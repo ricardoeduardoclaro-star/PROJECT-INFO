@@ -11,12 +11,17 @@ class Flight:
         self.departureTime = departureTime          # "HH:MM"
         self.arrivalTime = arrivalTime              # "HH:MM"
         self.passengers = passengers                # entero
+        self.aircraft = ""                          # callsign del avión asignado ("" = sin asignar)
 
 
 def PrintFlight(flight):
     # Escribe en consola los datos del vuelo
+    if flight.aircraft == "":
+        avion = "sin asignar"
+    else:
+        avion = "avión " + flight.aircraft
     print(flight.ID, flight.departureAirport, flight.arrivalAirport,
-          flight.departureTime, flight.arrivalTime, flight.passengers)
+          flight.departureTime, flight.arrivalTime, flight.passengers, avion)
 
 
 def TimeToMinutes(time):
@@ -45,7 +50,10 @@ def CorrectTime(time):
 
 
 def LoadFlights(filename):
-    # Lee el fichero línea a línea y devuelve la lista de vuelos lee el formato de cada línea: ID TIMD TIMA DEPT ARRV PASSS i si el fichero no existe devuelve una lista vacía laas líneas sin el formato correcto se ignoran.
+    # Lee el fichero línea a línea y devuelve la lista de vuelos.
+    # Formato de cada línea: ID TIMD TIMA DEPT ARRV PASS
+    # Si el fichero no existe devuelve una lista vacía.
+    # Las líneas sin el formato correcto se ignoran.
     flights = []
     try:
         F = open(filename, "r")
@@ -97,6 +105,36 @@ def RemoveFlight(flights, ID):
     return -1
 
 
+def ResetAssignments(flights):
+    # Deja todos los vuelos sin avión asignado
+    i = 0
+    while i < len(flights):
+        flights[i].aircraft = ""
+        i = i + 1
+
+
+def AssignedFlights(flights):
+    # Devuelve una lista con los vuelos que tienen avión asignado
+    asignados = []
+    i = 0
+    while i < len(flights):
+        if flights[i].aircraft != "":
+            asignados.append(flights[i])
+        i = i + 1
+    return asignados
+
+
+def UnassignedFlights(flights):
+    # Devuelve una lista con los vuelos que NO tienen avión asignado
+    sinAsignar = []
+    i = 0
+    while i < len(flights):
+        if flights[i].aircraft == "":
+            sinAsignar.append(flights[i])
+        i = i + 1
+    return sinAsignar
+
+
 # test section
 if __name__ == "__main__":
     flight = Flight("A11", "LEBL", "EGLL", "12:30", "14:30", 135)
@@ -119,3 +157,9 @@ if __name__ == "__main__":
     SaveFlights(flights, "prueba_vuelos.txt")
     PrintFlights(LoadFlights("prueba_vuelos.txt"))
 
+    print("--- Asignados / sin asignar ---")
+    flights[0].aircraft = "OY-PSA"         # asignamos a mano un vuelo para probar
+    print(len(AssignedFlights(flights)), "asignados,", len(UnassignedFlights(flights)), "sin asignar")
+    PrintFlight(flights[0])
+    ResetAssignments(flights)
+    print("Después de reiniciar:", len(AssignedFlights(flights)), "asignados")
