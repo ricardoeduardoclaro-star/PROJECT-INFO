@@ -1,3 +1,263 @@
+ # airline.py
+# Clase Airline: asignación de aviones a vuelos, posiciones al final del día
+# y gráficos.
+
+import matplotlib.pyplot as plt
+from aircraft import *
+from flight import *
+from airport import *
+
+
+class Airline:
+    def __init__(self, name, fleet, operations, airports):
+        self.name = name                # texto
+        self.fleet = fleet              # lista de Aircraft
+        self.operations = operations    # lista de Flight
+        self.airports = airports        # lista de Airport (para el mapa)
+
+
+def PrintAirline(airline):
+    # Escribe en consola los datos de la aerolínea
+    print("Aerolínea:", airline.name)
+    print("Flota:")
+    PrintAircrafts(airline.fleet)
+    print("Vuelos:")
+    PrintFlights(airline.operations)
+    print("Aeropuertos:", len(airline.airports))
+
+
+# ------------------------------------------------------------------
+#  ASIGNACIÓN DE AVIONES A VUELOS
+# ------------------------------------------------------------------
+
+def ArrivalMinutes(flight):
+    # Minuto del día en que llega el vuelo (puede pasar de 24*60 si llega
+    # después de medianoche)
+    return TimeToMinutes(flight.departureTime) + FlightDuration(flight)
+
+
+def AssignmentA(airline):
+    # Algoritmo A: cada avión hace como mucho UN vuelo al día.
+    # Recorremos los vuelos y, para cada uno, buscamos un avión libre,
+    # con capacidad suficiente y que empiece el día en el aeropuerto de salida.
+    # Devuelve el número de vuelos asignados.
+    ResetAssignments(airline.operations)
+
+    # usado[j] es True si el avión j ya tiene un vuelo
+    usado = [False] * len(airline.fleet)
+    asignados = 0
+
+    i = 0
+    while i < len(airline.operations):
+        vuelo = airline.operations[i]
+        j = 0
+        encontrado = False
+        while j < len(airline.fleet) and not encontrado:
+            avion = airline.fleet[j]
+            if (not usado[j] and avion.capacity >= vuelo.passengers
+                    and avion.airport == vuelo.departureAirport):
+                vuelo.aircraft = avion.callsign
+                usado[j] = True
+                encontrado = True
+                asignados = asignados + 1
+            j = j + 1
+        i = i + 1
+    return asignados
+
+
+def AssignmentB(airline):
+    # Algoritmo B: cada avión puede hacer hasta DOS vuelos al día.
+    # Para que un avión haga un segundo vuelo:
+    #   - el segundo vuelo sale del aeropuerto donde llegó el primero
+    #   - hay al menos 2 horas (120 min) entre la llegada del primero y la salida del segundo
+    #   - el avión tiene capacidad suficiente
+    # Para cada vuelo primero intentamos encadenarlo con un avión que ya ha volado
+    # (así dejamos libres los aviones que aún no han volado) y, si no hay ninguno,
+    # buscamos un avión que aún no haya volado y esté en el aeropuerto de salida.
+    # Devuelve el número de vuelos asignados.
+    ResetAssignments(airline.operations)
+
+    numVuelos = [0] * len(airline.fleet)      # vuelos hechos por cada avión
+    ultimoVuelo = [None] * len(airline.fleet) # último vuelo asignado a cada avión
+    asignados = 0
+
+    i = 0
+    while i < len(airline.operations):
+        vuelo = airline.operations[i]
+        salida = TimeToMinutes(vuelo.departureTime)
+
+        # 1) Buscamos un avión que ya ha hecho un vuelo y puede encadenar este
+        j = 0
+        encontrado = False
+        while j < len(airline.fleet) and not encontrado:
+            avion = airline.fleet[j]
+            if numVuelos[j] == 1 and avion.capacity >= vuelo.passengers:
+                anterior = ultimoVuelo[j]
+                if (anterior.arrivalAirport == vuelo.departureAirport
+                        and salida >= ArrivalMinutes(anterior) + 120):
+                    encontrado = True
+            if not encontrado:
+                j = j + 1
+
+        # 2) Si no hay, buscamos un avión que todavía no ha volado
+        if not encontrado:
+            j = 0
+            while j < len(airline.fleet) and not encontrado:
+                avion = airline.fleet[j]
+                if (numVuelos[j] == 0 and avion.capacity >= vuelo.passengers
+                        and avion.airport == vuelo.departureAirport):
+                    encontrado = True
+                if not encontrado:
+                    j = j + 1
+
+        if encontrado:
+            vuelo.aircraft = airline.fleet[j].callsign
+            numVuelos[j] = numVuelos[j] + 1
+            ultimoVuelo[j] = vuelo
+            asignados = asignados + 1
+        i = i + 1
+    return asignados
+
+
+def FlightsOfAircraft(airline, callsign):
+    # Devuelve la lista de vuelos asignados al avión con ese callsign
+    vuelos = []
+    i = 0
+    while i < len(airline.operations):
+        if airline.operations[i].aircraft == callsign:
+            vuelos.append(airline.operations[i])
+        i = i + 1
+    return vuelos
+
+
+# ------------------------------------------------------------------
+#  POSICIÓN DE LOS AVIONES AL FINAL DEL DÍA
+# ------------------------------------------------------------------
+
+def EndOfDayFleet(airline):
+    # Devuelve una lista NUEVA de aviones con el aeropuerto donde acaba cada uno
+    # (llegada de su último vuelo, o el aeropuerto inicial si no ha volado).
+    # La flota original no se modifica.
+    nuevaFlota = []
+    j = 0
+    while j < len(airline.fleet):
+        avion = airline.fleet[j]
+        vuelos = FlightsOfAircraft(airline, avion.callsign)
+        aeropuerto = avion.airport
+        ultimaLlegada = -1
+        k = 0
+        while k < len(vuelos):
+            if ArrivalMinutes(vuelos[k]) > ultimaLlegada:
+                ultimaLlegada = ArrivalMinutes(vuelos[k])
+                aeropuerto = vuelos[k].arrivalAirport
+            k = k + 1
+        nuevaFlota.append(Aircraft(avion.callsign, avion.type, avion.capacity, aeropuerto))
+        j = j + 1
+    return nuevaFlota
+
+
+def SaveEndOfDay(airline, filename):
+    # Genera el fichero de aviones para el día siguiente
+    SaveAircrafts(EndOfDayFleet(airline), filename)
+
+
+# ------------------------------------------------------------------
+#  GRÁFICOS
+# ------------------------------------------------------------------
+
+def FlightsPerHour(flights, soloAsignados):
+    # Devuelve una lista de 24 números: cuántos vuelos están en el aire
+    # en cada franja de una hora. Si soloAsignados es True, solo se cuentan
+    # los vuelos que tienen avión asignado.
+    counts = [0] * 24
+    i = 0
+    while i < len(flights):
+        f = flights[i]
+        if not soloAsignados or f.aircraft != "":
+            start = TimeToMinutes(f.departureTime)
+            end = start + FlightDuration(f)
+            h = 0
+            while h < 48:      # 48 franjas por si el vuelo pasa la medianoche
+                if start < (h + 1) * 60 and end > h * 60:
+                    counts[h % 24] = counts[h % 24] + 1
+                h = h + 1
+        i = i + 1
+    return counts
+
+
+def HourLabels():
+    # Etiquetas "0:00", "1:00", ... "23:00" para el eje X
+    hours = []
+    h = 0
+    while h < 24:
+        hours.append(str(h) + ":00")
+        h = h + 1
+    return hours
+
+
+def PlotFlights(airline):
+    # Gráfico de barras con los vuelos programados en el aire en cada hora
+    plt.bar(HourLabels(), FlightsPerHour(airline.operations, False))
+    plt.title("Vuelos en el aire por hora - " + airline.name)
+    plt.xlabel("Hora")
+    plt.ylabel("Número de vuelos")
+    plt.xticks(rotation=90)
+    plt.show()
+
+
+def PlotComparison(airline):
+    # Compara, para cada hora, los vuelos programados con los vuelos
+    # asignados por el algoritmo A y por el algoritmo B.
+    # Al acabar deja las asignaciones como estaban antes.
+
+    # Guardamos las asignaciones actuales para recuperarlas al final
+    guardado = []
+    i = 0
+    while i < len(airline.operations):
+        guardado.append(airline.operations[i].aircraft)
+        i = i + 1
+
+    programados = FlightsPerHour(airline.operations, False)
+    totalA = AssignmentA(airline)
+    conA = FlightsPerHour(airline.operations, True)
+    totalB = AssignmentB(airline)
+    conB = FlightsPerHour(airline.operations, True)
+
+    # Recuperamos las asignaciones de antes
+    i = 0
+    while i < len(airline.operations):
+        airline.operations[i].aircraft = guardado[i]
+        i = i + 1
+
+    # Tres barras por hora, una al lado de otra
+    x1 = []
+    x2 = []
+    x3 = []
+    h = 0
+    while h < 24:
+        x1.append(h - 0.27)
+        x2.append(h)
+        x3.append(h + 0.27)
+        h = h + 1
+    plt.figure(figsize=(12, 5))
+    plt.bar(x1, programados, width=0.27, color="lightgray",
+            label="Programados (" + str(len(airline.operations)) + ")")
+    plt.bar(x2, conA, width=0.27, color="tab:blue", label="Algoritmo A (" + str(totalA) + ")")
+    plt.bar(x3, conB, width=0.27, color="tab:orange", label="Algoritmo B (" + str(totalB) + ")")
+    plt.xticks(range(24), HourLabels(), rotation=90)
+    plt.title("Vuelos en el aire por hora: programados vs asignados - " + airline.name)
+    plt.xlabel("Hora")
+    plt.ylabel("Número de vuelos")
+    plt.legend()
+    plt.tight_layout()
+    plt.show()
+
+
+def PlotRoutes(airline, callsign):
+    # Dibuja en un mapa (longitud en X, latitud en Y) las rutas asignadas.
+    # Si callsign es "" se dibujan las rutas de todos los aviones.
+    # Devuelve el número de vuelos dibujados, o -1 si falta algún aeropuerto
+    # en la lista de aeropuertos.
     colores = ["tab:blue", "tab:orange", "tab:green", "tab:red", "tab:purple",
                "tab:brown", "tab:pink", "tab:olive", "tab:cyan", "black"]
     plt.figure(figsize=(9, 8))
