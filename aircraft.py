@@ -37,9 +37,9 @@ def LoadAircrafts(filename):
 def SaveAircrafts(aircrafts, filename):
     # Guarda la lista de aviones en el fichero, con el mismo formato
     F = open(filename, "w")
-    F.write("CALLSIGN AC-TYPE SEATS\n")
+    F.write("CALLSIGN AC-TYPE SEATS AIRPORT\n")
     for a in aircrafts:
-        F.write(a.callsign + " " + a.type + " " + str(a.capacity) + "\n")
+        F.write(a.callsign + " " + a.type + " " + str(a.capacity) + " " + a.airport + "\n")
     F.close()
 
 
