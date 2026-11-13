@@ -3,11 +3,11 @@
 
 
 class Aircraft:
-    def __init__(self, callsign, type, capacity):
+    def __init__(self, callsign, type, capacity, airport=""):
         self.callsign = callsign    # texto
         self.type = type            # texto
         self.capacity = capacity    # entero
-
+        self.airport = airport      # código ICAO del aeropuerto inicial
 
 def PrintAircraft(aircraft):
     # Escribe en consola los datos del avión
