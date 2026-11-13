@@ -17,7 +17,6 @@ def PrintAircraft(aircraft):
 def LoadAircrafts(filename):
     # Lee el fichero línea a línea y devuelve la lista de aviones.
     # Si el fichero no existe devuelve una lista vacía.
-    # Las líneas sin el formato correcto (como la cabecera) se ignoran.
     aircrafts = []
     try:
         F = open(filename, "r")
@@ -27,12 +26,13 @@ def LoadAircrafts(filename):
     line = F.readline()
     while line != "":                  # "" quiere decir que ya no hay más líneas
         trozos = line.split()
-        if len(trozos) == 3 and trozos[2].isdigit():
+        if len(trozos) == 4 and trozos[2].isdigit():
+            aircrafts.append(Aircraft(trozos[0], trozos[1], int(trozos[2]), trozos[3]))
+        elif len(trozos) == 3 and trozos[2].isdigit():
             aircrafts.append(Aircraft(trozos[0], trozos[1], int(trozos[2])))
         line = F.readline()
     F.close()
     return aircrafts
-
 
 def SaveAircrafts(aircrafts, filename):
     # Guarda la lista de aviones en el fichero, con el mismo formato
