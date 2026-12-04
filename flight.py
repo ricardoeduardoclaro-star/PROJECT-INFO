@@ -33,10 +33,13 @@ def TimeToMinutes(time):
 def FlightDuration(flight):
     # Devuelve la duración en minutos.
     # Si llega antes de la hora de salida es que pasa la medianoche.
+    
     salida = TimeToMinutes(flight.departureTime)
     llegada = TimeToMinutes(flight.arrivalTime)
     if llegada < salida:
         llegada = llegada + 24 * 60
+        #Utilizado en el examen de proyecto para agilizar las funciones, importante la salida bien mencionado anteriormente
+    
     return llegada - salida
 
 
@@ -60,7 +63,7 @@ def LoadFlights(filename):
     except:
         return flights
 
-    line = F.readline()
+    line = F.readline()  #Leemos linea por linea con un while para evitr cargar de mas la memoria 
     while line != "":                  # "" quiere decir que ya no hay más líneas
         trozos = line.split()
         if len(trozos) == 6 and CorrectTime(trozos[1]) and CorrectTime(trozos[2]) and trozos[5].isdigit():
@@ -78,7 +81,7 @@ def SaveFlights(flights, filename):
     for f in flights:
         F.write(f.ID + " " + f.departureTime + " " + f.arrivalTime + " " +
                 f.departureAirport + " " + f.arrivalAirport + " " +
-                str(f.passengers) + "\n")
+                str(f.passengers) + "\n")# \vaciamos la ultima parte de la linea para evitar solapamiento
     F.close()
 
 
