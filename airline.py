@@ -9,7 +9,7 @@ from airport import *
 
 
 class Airline:
-    def __init__(self, name, fleet, operations, airports):
+    def __init__(self, name, fleet, operations, airports):  #importante esta classe para poder clasificar cada uno de los vuelos de aerolineas de manera optima
         self.name = name                # texto
         self.fleet = fleet              # lista de Aircraft
         self.operations = operations    # lista de Flight
