@@ -1,4 +1,4 @@
-#Hecha en su mayooria con IA para que quede de manera bonita
+#ORGANIZADA Y hecha con IA para resolver de manera optima la interfaz  y que quede bonita
 # Interfaz gráfica (tkinter) para gestionar la aerolínea.
 from tkinter import *
 from tkinter import messagebox
