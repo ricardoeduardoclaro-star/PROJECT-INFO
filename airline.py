@@ -192,14 +192,95 @@ def AssignmentC(airline, maxDelay):
             asignados = asignados + 1
         i = i + 1
     return asignados
+
+def AssignmentD(airline, maxDelay, costs):
+    # Algoritmo D (versión 4): mismas reglas que el C (hasta dos vuelos por avión y
+    # retrasos de como mucho maxDelay minutos), pero pensando en el BENEFICIO:
+    #   - Los vuelos que darían pérdidas (FlightEconomics < 0) no se hacen.
+    #   - Cuando varios aviones pueden hacer un vuelo, se escoge el de MENOR
+    #     capacidad que quepa ("el que mejor se ajusta"). Así los aviones grandes
+    #     quedan libres para los vuelos con más pasajeros.
+    # Devuelve el número de vuelos asignados.
+    ResetAssignments(airline.operations)
+
+    numVuelos = [0] * len(airline.fleet)      # vuelos hechos por cada avión
+    ultimoVuelo = [None] * len(airline.fleet) # último vuelo asignado a cada avión
+    asignados = 0
+
+    ordenados = SortByDeparture(airline.operations)
+    i = 0
+    while i < len(ordenados):
+        vuelo = ordenados[i]
+        salida = DepartureMinutes(vuelo)
+
+        # Si el vuelo pierde dinero no lo asignamos
+        if FlightEconomics(airline, vuelo, costs)[4] >= 0:
+            mejor = -1          # posición del avión escogido (-1 = ninguno)
+            retraso = 0
+
+            # 1) Avión que ya ha volado y puede encadenar el vuelo sin retraso:
+            #    de todos los que sirven, el de menor capacidad
+            j = 0
+            while j < len(airline.fleet):
+                avion = airline.fleet[j]
+                if numVuelos[j] == 1 and avion.capacity >= vuelo.passengers:
+                    anterior = ultimoVuelo[j]
+                    if (anterior.arrivalAirport == vuelo.departureAirport
+                            and salida >= ArrivalMinutes(anterior) + 120):
+                        if mejor == -1 or avion.capacity < airline.fleet[mejor].capacity:
+                            mejor = j
+                j = j + 1
+
+            # 2) Avión que aún no ha volado y está en el aeropuerto: el de menor capacidad
+            if mejor == -1:
+                j = 0
+                while j < len(airline.fleet):
+                    avion = airline.fleet[j]
+                    if (numVuelos[j] == 0 and avion.capacity >= vuelo.passengers
+                            and avion.airport == vuelo.departureAirport):
+                        if mejor == -1 or avion.capacity < airline.fleet[mejor].capacity:
+                            mejor = j
+                    j = j + 1
+
+            # 3) Avión que ya ha volado, retrasando el vuelo lo mínimo posible
+            #    (si hay empate en el retraso, el de menor capacidad)
+            if mejor == -1:
+                j = 0
+                while j < len(airline.fleet):
+                    avion = airline.fleet[j]
+                    if numVuelos[j] == 1 and avion.capacity >= vuelo.passengers:
+                        anterior = ultimoVuelo[j]
+                        if anterior.arrivalAirport == vuelo.departureAirport:
+                            necesario = ArrivalMinutes(anterior) + 120 - salida
+                            if necesario <= maxDelay:
+                                if mejor == -1 or necesario < retraso:
+                                    mejor = j
+                                    retraso = necesario
+                                elif (necesario == retraso and
+                                      avion.capacity < airline.fleet[mejor].capacity):
+                                    mejor = j
+                    j = j + 1
+
+            if mejor != -1:
+                vuelo.aircraft = airline.fleet[mejor].callsign
+                vuelo.delay = retraso
+                numVuelos[mejor] = numVuelos[mejor] + 1
+                ultimoVuelo[mejor] = vuelo
+                asignados = asignados + 1
+        i = i + 1
+    return asignados
+
+
 def RunAlgorithm(airline, letra, maxDelay):
     # Ejecuta el algoritmo "A", "B" o "C". Devuelve el número de vuelos asignados.
     if letra == "A":
         return AssignmentA(airline)
     elif letra == "B":
         return AssignmentB(airline)
-    else:
+   elif letra == "C":
         return AssignmentC(airline, maxDelay)
+    else:
+        return AssignmentD(airline, maxDelay, costs)
 
 
 def GetAssignments(airline):
@@ -240,7 +321,7 @@ def FlightsOfAircraft(airline, callsign):
         if airline.operations[i].aircraft == callsign:
             vuelos.append(airline.operations[i])
         i = i + 1
-    return vuelos
+    return SortByDeparture(vuelos)
 
 
 # ------------------------------------------------------------------
@@ -485,7 +566,14 @@ def GenerateKML(airline, callsign, filename):
     F.write("</Document>\n</kml>\n")
     F.close()
     return escritas
+
+
  #APARTADO DE LA VERSION 3 DE BENEFICIOS *MUY COMPLICADO
+
+
+
+
+
 def FlightEconomics(airline, flight, costs):
     # Devuelve [ingresos, tripulación, combustible, tasas, beneficio] de un vuelo:
     #   ingresos    = pasajeros * TICKET
@@ -503,8 +591,8 @@ def FlightEconomics(airline, flight, costs):
 
 
 def ComputeBenefits(airline, costs):
-    # Calcula el resultado económico del día con la asignación actual.
-    # Solo cuentan los vuelos asignados (los no asignados no se hacen).
+    # Calcula el resultado económico del día con la asignación actual
+    # Solo cuentan los vuelos asignados (los no asignados no se hacen)
     # Devuelve la lista:
     # [vuelos, pasajeros, ingresos, tripulación, combustible, tasas, costes totales, beneficio]
     vuelos = 0
@@ -536,10 +624,10 @@ def CompareBenefits(airline, costs, maxDelay):
     # Al acabar deja las asignaciones como estaban antes.
     guardado = GetAssignments(airline)
     resultados = []
-    letras = ["A", "B", "C"]
+    letras = ["A", "B", "C","D"]
     i = 0
-    while i < 3:
-        RunAlgorithm(airline, letras[i], maxDelay)
+    while i < 4:
+        RunAlgorithm(airline, letras[i], maxDelay,costs)
         resultados.append(ComputeBenefits(airline, costs))
         i = i + 1
     SetAssignments(airline, guardado)
@@ -567,35 +655,44 @@ def PrintBenefits(resultados):
         i = i + 1
 
 
-def PlotBenefits(airline, costs, maxDelay):
+ef PlotBenefits(airline, costs, maxDelay):
     # Gráfico de barras con ingresos, costes y beneficio de cada algoritmo
     r = CompareBenefits(airline, costs, maxDelay)
-    ingresos = [r[0][2], r[1][2], r[2][2]]
-    costes = [r[0][6], r[1][6], r[2][6]]
-    beneficios = [r[0][7], r[1][7], r[2][7]]
-    x1 = [-0.27, 0.73, 1.73]
-    x2 = [0, 1, 2]
-    x3 = [0.27, 1.27, 2.27]
-    plt.figure(figsize=(9, 6))
+    letras = ["A", "B", "C", "D"]
+    ingresos = []
+    costes = []
+    beneficios = []
+    x1 = []
+    x2 = []
+    x3 = []
+    etiquetas = []
+    i = 0
+    while i < 4:
+        ingresos.append(r[i][2])
+        costes.append(r[i][6])
+        beneficios.append(r[i][7])
+        x1.append(i - 0.27)
+        x2.append(i)
+        x3.append(i + 0.27)
+        etiquetas.append("Algoritmo " + letras[i] + "\n(" + str(r[i][0]) + " vuelos)")
+        i = i + 1
+    plt.figure(figsize=(10, 6))
     plt.bar(x1, ingresos, width=0.27, color="tab:blue", label="Ingresos")
     plt.bar(x2, costes, width=0.27, color="tab:red", label="Costes")
     plt.bar(x3, beneficios, width=0.27, color="tab:green", label="Beneficio")
     # Escribimos el valor encima de cada barra de beneficio
     i = 0
-    while i < 3:
+    while i < 4:
         plt.text(x3[i], beneficios[i], str(round(beneficios[i])) + " €",
                  ha="center", va="bottom", fontsize=9, fontweight="bold")
         i = i + 1
-    plt.xticks([0, 1, 2], ["Algoritmo A\n(" + str(r[0][0]) + " vuelos)",
-                           "Algoritmo B\n(" + str(r[1][0]) + " vuelos)",
-                           "Algoritmo C\n(" + str(r[2][0]) + " vuelos)"])
+    plt.xticks([0, 1, 2, 3], etiquetas)
     plt.axhline(0, color="black", lw=0.8)
     plt.ylabel("Euros")
     plt.title("Ingresos, costes y beneficio del día - " + airline.name)
     plt.legend()
     plt.tight_layout()
     plt.show()
-
 
 # ------------------------------------------------------------------
 #  PLAN DEL DÍA DE UN AVIÓN EN PDF
@@ -764,53 +861,425 @@ def GeneratePDF(airline, callsign, costs, algoritmo, filename):
     plt.close(fig)
     return len(vuelos)
 
+# ------------------------------------------------------------------
+#  VERSIÓN 4: FUNCIONES EXTRA
+# ------------------------------------------------------------------
+
+# CO2 que emite un avión como los de la flota por cada minuto de vuelo (kg).
+# Un B737/A320 gasta unos 40 kg de combustible por minuto y cada kg de
+# combustible quemado produce unos 3,16 kg de CO2.
+CO2_PER_MINUTE = 40 * 3.16
+
+
+def PlotFleetGantt(airline, algoritmo):
+    # Diagrama de Gantt de la flota: una fila por avión y una barra por cada vuelo
+    # asignado, desde la salida hasta la llegada. Si el vuelo se ha retrasado,
+    # el tiempo de retraso se dibuja en rojo rayado antes de la barra.
+    # Devuelve el número de vuelos dibujados.
+    plt.figure(figsize=(13, 1.2 + 0.6 * len(airline.fleet)))
+    dibujados = 0
+    ultimaHora = 24
+    nombres = []
+    j = 0
+    while j < len(airline.fleet):
+        avion = airline.fleet[j]
+        nombres.append(avion.callsign + "\n" + avion.type + " (" + str(avion.capacity) + ")")
+        fila = len(airline.fleet) - 1 - j           # el primer avión arriba del todo
+        vuelos = FlightsOfAircraft(airline, avion.callsign)
+        if len(vuelos) == 0:
+            plt.text(0.2, fila, "sin vuelos - se queda en " + avion.airport,
+                     va="center", fontsize=8, color="gray")
+        k = 0
+        while k < len(vuelos):
+            v = vuelos[k]
+            inicio = DepartureMinutes(v) / 60
+            duracion = FlightDuration(v) / 60
+            if v.delay > 0:
+                plt.barh(fila, v.delay / 60, left=TimeToMinutes(v.departureTime) / 60, height=0.5,
+                         color="white", edgecolor="tab:red", hatch="///")
+            plt.barh(fila, duracion, left=inicio, height=0.5, color="tab:blue")
+            plt.text(inicio + duracion / 2, fila, v.ID, ha="center", va="center",
+                     color="white", fontsize=8, fontweight="bold")
+            plt.text(inicio, fila + 0.33, v.departureAirport, fontsize=6)
+            plt.text(inicio + duracion, fila + 0.33, v.arrivalAirport, fontsize=6, ha="right")
+            if inicio + duracion > ultimaHora:
+                ultimaHora = inicio + duracion
+            dibujados = dibujados + 1
+            k = k + 1
+        j = j + 1
+    # Dos barras fuera de la zona visible (antes de las 0:00), solo para que
+    # salgan en la leyenda
+    plt.barh(0, 1, left=-5, color="tab:blue", label="Vuelo")
+    plt.barh(0, 1, left=-5, color="white", edgecolor="tab:red", hatch="///", label="Retraso")
+    posiciones = []
+    j = len(airline.fleet) - 1
+    while j >= 0:
+        posiciones.append(j)
+        j = j - 1
+    plt.yticks(posiciones, nombres, fontsize=8)
+    plt.xlim(0, ultimaHora)
+    marcas = []
+    h = 0
+    while h <= ultimaHora:
+        marcas.append(h)
+        h = h + 2
+    plt.xticks(marcas)
+    plt.xlabel("Hora del día")
+    plt.grid(True, axis="x", alpha=0.3)
+    plt.title("Ocupación de la flota durante el día (algoritmo " + algoritmo + ") - " + airline.name)
+    plt.legend(loc="upper right", fontsize=8)
+    plt.tight_layout()
+    plt.show()
+    return dibujados
+
+
+def SimulateDays(airline, letra, maxDelay, costs, dias):
+    # Simula varios días seguidos con el mismo horario de vuelos
+    # Cada día empieza con los aviones donde acabaron el día anterior
+    # (usando EndOfDayFleet como el fichero de fin del día de la versión 2
+    # Devuelve una lista con una fila por día: vuelos asignados, beneficio, flota del día
+    # Al acabar deja la flota y las asignaciones como estabn
+    flotaOriginal = airline.fleet
+    guardado = GetAssignments(airline)
+    resultados = []
+    d = 0
+    while d < dias:
+        flotaDelDia = airline.fleet
+        asignados = RunAlgorithm(airline, letra, maxDelay, costs)
+        beneficio = ComputeBenefits(airline, costs)[7]
+        resultados.append([asignados, beneficio, flotaDelDia])
+        airline.fleet = EndOfDayFleet(airline)      # así empieza el día siguiente
+        d = d + 1
+    airline.fleet = flotaOriginal
+    SetAssignments(airline, guardado)
+    return resultados
+
+
+def PlotSimulation(airline, letra, maxDelay, costs, dias):
+    # Gráfico de la simulación de varios días: vuelos asignados (barras) y
+    # beneficio (línea) de cada día.
+    r = SimulateDays(airline, letra, maxDelay, costs, dias)
+    x = []
+    vuelos = []
+    beneficios = []
+    d = 0
+    while d < len(r):
+        x.append(d + 1)
+        vuelos.append(r[d][0])
+        beneficios.append(r[d][1])
+        d = d + 1
+    fig, ax1 = plt.subplots(figsize=(10, 5))
+    ax1.bar(x, vuelos, color="tab:blue", alpha=0.7, label="Vuelos asignados")
+    ax1.axhline(len(airline.operations), color="gray", ls="--", lw=1,
+                label="Vuelos programados (" + str(len(airline.operations)) + ")")
+    ax1.set_xlabel("Día")
+    ax1.set_ylabel("Vuelos asignados")
+    ax1.set_xticks(x)
+    ax1.set_ylim(0, len(airline.operations) + 2)
+    ax2 = ax1.twinx()                    # segundo eje vertical para el beneficio
+    ax2.plot(x, beneficios, "o-", color="tab:green", lw=2, label="Beneficio")
+    ax2.set_ylabel("Beneficio (€)", color="tab:green")
+    ax2.axhline(0, color="tab:green", lw=0.5)
+    # Leyenda con los elementos de los dos ejes
+    l1, n1 = ax1.get_legend_handles_labels()
+    l2, n2 = ax2.get_legend_handles_labels()
+    ax1.legend(l1 + l2, n1 + n2, loc="lower left", fontsize=9)
+    plt.title("Simulación de " + str(dias) + " días con el algoritmo " + letra +
+              " (cada día los aviones empiezan donde acabaron el anterior)")
+    plt.tight_layout()
+    plt.show()
+    return r
+
+
+def Distance(airport1, airport2):
+    # Distancia en km entre dos aeropuertos por el camino más corto sobre la
+    # superficie de la Tierra (fórmula del haversine, radio de la Tierra 6371 km)
+    lat1 = math.radians(airport1.latitude)
+    lat2 = math.radians(airport2.latitude)
+    dlat = lat2 - lat1
+    dlon = math.radians(airport2.longitude - airport1.longitude)
+    a = math.sin(dlat / 2) ** 2 + math.cos(lat1) * math.cos(lat2) * math.sin(dlon / 2) ** 2
+    return 2 * 6371 * math.asin(math.sqrt(a))
+
+
+def FlightReport(airline):
+    # Hace un informe de todos los vuelos: distancia, velocidad media, CO2 total
+    # y CO2 por pasajero. También busca datos que parecen erróneos:
+    #   - aeropuertos que no están en la lista de aeropuertos
+    #   - velocidades imposibles para un avión comercial (más de 950 km/h)
+    #     o demasiado bajas (menos de 250 km/h)
+    #   - vuelos con más pasajeros que el avión más grande de la flota
+    # Devuelve una lista de líneas de texto: primero el resumen y la revisión de los
+    # datos (lo más importante) y después la tabla con todos los vuelos.
+    lineas = []          # líneas de la tabla de vuelos
+    avisos = []          # datos sospechosos que encontramos
+    lineas.append("Vuelo  Ruta          Distancia  Velocidad   CO2 total   CO2/pasajero")
+
+    # Capacidad del avión más grande de la flota
+    maxCapacidad = 0
+    j = 0
+    while j < len(airline.fleet):
+        if airline.fleet[j].capacity > maxCapacidad:
+            maxCapacidad = airline.fleet[j].capacity
+        j = j + 1
+
+    totalKm = 0
+    totalCO2 = 0
+    totalPasajeros = 0
+    i = 0
+    while i < len(airline.operations):
+        v = airline.operations[i]
+        p1 = FindAirport(airline.airports, v.departureAirport)
+        p2 = FindAirport(airline.airports, v.arrivalAirport)
+        co2 = CO2_PER_MINUTE * FlightDuration(v)
+        ruta = v.departureAirport + "-" + v.arrivalAirport
+        if p1 == -1 or p2 == -1:
+            lineas.append(Column(v.ID, 7) + Column(ruta, 14) + "    ?          ?      " +
+                          Column(str(round(co2 / 1000, 1)) + " t", 12))
+            avisos.append("Vuelo " + v.ID + ": el aeropuerto " + v.departureAirport + " o " +
+                          v.arrivalAirport + " no está en la lista de aeropuertos")
+        else:
+            km = Distance(airline.airports[p1], airline.airports[p2])
+            velocidad = 0
+            if FlightDuration(v) > 0:
+                velocidad = km / (FlightDuration(v) / 60)
+            porPasajero = "-"
+            if v.passengers > 0:
+                porPasajero = str(round(co2 / v.passengers)) + " kg"
+            lineas.append(Column(v.ID, 7) + Column(ruta, 14) + Column(str(round(km)) + " km", 11) +
+                          Column(str(round(velocidad)) + " km/h", 12) +
+                          Column(str(round(co2 / 1000, 1)) + " t", 12) + porPasajero)
+            totalKm = totalKm + km
+            if velocidad > 950:
+                avisos.append("Vuelo " + v.ID + ": velocidad media de " + str(round(velocidad)) +
+                              " km/h, imposible para un avión comercial (¿horas mal escritas?)")
+            elif velocidad < 250:
+                avisos.append("Vuelo " + v.ID + ": velocidad media de solo " + str(round(velocidad)) +
+                              " km/h, demasiado lenta (¿horas mal escritas?)")
+        if v.passengers > maxCapacidad:
+            avisos.append("Vuelo " + v.ID + ": tiene " + str(v.passengers) + " pasajeros y el avión "
+                          "más grande de la flota solo tiene " + str(maxCapacidad) + " asientos")
+        totalCO2 = totalCO2 + co2
+        totalPasajeros = totalPasajeros + v.passengers
+        i = i + 1
+
+    # Juntamos todo en el orden en que se mostrará
+    informe = []
+    informe.append("INFORME DE VUELOS - " + airline.name)
+    informe.append("")
+    informe.append("Total: " + str(len(airline.operations)) + " vuelos, " + str(round(totalKm)) +
+                   " km, " + str(round(totalCO2 / 1000, 1)) + " t de CO2")
+    if totalPasajeros > 0:
+        informe.append("Media: " + str(round(totalCO2 / totalPasajeros)) + " kg de CO2 por pasajero")
+    informe.append("(estimación: " + str(round(CO2_PER_MINUTE)) + " kg de CO2 por minuto de vuelo)")
+    informe.append("")
+    informe.append("REVISIÓN DE LOS DATOS")
+    if len(avisos) == 0:
+        informe.append("No se ha encontrado ningún dato sospechoso.")
+    else:
+        k = 0
+        while k < len(avisos):
+            informe.append("- " + avisos[k])
+            k = k + 1
+    informe.append("")
+    k = 0
+    while k < len(lineas):
+        informe.append(lineas[k])
+        k = k + 1
+    return informe
+
+
+def Column(texto, ancho):
+    # Añade espacios al final del texto hasta que tenga el ancho indicado
+    # (sirve para que las columnas del informe queden alineadas)
+    while len(texto) < ancho:
+        texto = texto + " "
+    return texto
+
+
+def SaveReport(lineas, filename):
+    # Guarda las líneas del informe en un fichero de texto.
+    # Devuelve 0 si todo va bien y -1 si no se ha podido escribir.
+    try:
+        F = open(filename, "w", encoding="utf-8")
+    except:
+        return -1
+    i = 0
+    while i < len(lineas):
+        F.write(lineas[i] + "\n")
+        i = i + 1
+    F.close()
+    return 0
+
+
+def DeparturesPerAirport(airline):
+    # Cuenta, para cada aeropuerto de salida, cuántos vuelos tienen avión y
+    # cuántos se han quedado sin avión con la asignación actual.
+    # Devuelve tres listas: [códigos], [asignados], [sin asignar]
+    codigos = []
+    asignados = []
+    sinAsignar = []
+    i = 0
+    while i < len(airline.operations):
+        v = airline.operations[i]
+        # Buscamos el aeropuerto en la lista de códigos (si no está, lo añadimos)
+        k = 0
+        while k < len(codigos) and codigos[k] != v.departureAirport:
+            k = k + 1
+        if k == len(codigos):
+            codigos.append(v.departureAirport)
+            asignados.append(0)
+            sinAsignar.append(0)
+        if v.aircraft != "":
+            asignados[k] = asignados[k] + 1
+        else:
+            sinAsignar[k] = sinAsignar[k] + 1
+        i = i + 1
+    return [codigos, asignados, sinAsignar]
+
+
+def PlotMissingAircraft(airline, algoritmo):
+    # Gráfico de barras apiladas: para cada aeropuerto, vuelos que salen de él con
+    # avión (azul) y sin avión (rojo). Los aeropuertos están ordenados de más a
+    # menos vuelos sin avión, así se ve dónde haría falta tener más aviones.
+    r = DeparturesPerAirport(airline)
+    codigos = r[0]
+    asignados = r[1]
+    sinAsignar = r[2]
+    # Ordenamos los aeropuertos por vuelos sin avión (método de la burbuja)
+    i = 0
+    while i < len(codigos):
+        j = 0
+        while j < len(codigos) - 1 - i:
+            if sinAsignar[j] < sinAsignar[j + 1]:
+                aux = codigos[j]
+                codigos[j] = codigos[j + 1]
+                codigos[j + 1] = aux
+                aux = asignados[j]
+                asignados[j] = asignados[j + 1]
+                asignados[j + 1] = aux
+                aux = sinAsignar[j]
+                sinAsignar[j] = sinAsignar[j + 1]
+                sinAsignar[j + 1] = aux
+            j = j + 1
+        i = i + 1
+    plt.figure(figsize=(11, 5))
+    plt.bar(codigos, asignados, color="tab:blue", label="Con avión")
+    plt.bar(codigos, sinAsignar, bottom=asignados, color="tab:red", label="Sin avión")
+    plt.xticks(rotation=45)
+    plt.ylabel("Vuelos que salen del aeropuerto")
+    plt.title("¿Dónde faltan aviones? Salidas por aeropuerto (algoritmo " + algoritmo + ")")
+    plt.legend()
+    plt.tight_layout()
+    plt.show()
+    return codigos
+
+
 # test section
 if __name__ == "__main__":
     # Prueba con datos escritos a mano
     aircrafts = []
     aircrafts.append(Aircraft("AAAA", "A220-100", 135, "LEBL"))
-    aircrafts.append(Aircraft("BBBB", "A230-100", 200, "EGLL"))
     flights = []
+    flights.append(Flight("A12", "EGLL", "LEBL", "15:30", "17:30", 120))   # desordenados a propósito
     flights.append(Flight("A11", "LEBL", "EGLL", "12:30", "14:30", 100))
-    flights.append(Flight("A12", "EGLL", "LEBL", "16:30", "18:30", 150))  # cabe en BBBB
-    flights.append(Flight("A13", "EGLL", "LEBL", "17:00", "19:00", 100))  # 2h30 después de llegar A11: en B lo puede hacer AAAA
     airline = Airline("Prueba", aircrafts, flights, LoadAirports("Airports.txt"))
     print("A asigna", AssignmentA(airline), "vuelos")
-    PrintFlights(airline.operations)
     print("B asigna", AssignmentB(airline), "vuelos")
     PrintFlights(airline.operations)
+    print("C (retraso máx. 30 min) asigna", AssignmentC(airline, 30), "vuelos")
+    print("C (retraso máx. 120 min) asigna", AssignmentC(airline, 120), "vuelos")
+    PrintFlights(airline.operations)
+    print("Vuelos de AAAA (por orden de salida):")
+    PrintFlights(FlightsOfAircraft(airline, "AAAA"))
     print("Final del día:")
     PrintAircrafts(EndOfDayFleet(airline))
+    costs = Costs(150, 2500, 35)
+    print("Economía de A11 [ingresos, tripulación, combustible, tasas, beneficio]:",
+          FlightEconomics(airline, flights[1], costs))
+    print("Total del día:", ComputeBenefits(airline, costs))
 
-    # Ahora con los datos de los ficheros
+    # Algoritmo D: con billetes a 50 € los dos vuelos pierden dinero y no se hacen
+    print("D con billete a 150 € asigna", AssignmentD(airline, 120, costs), "vuelos")
+    print("D con billete a 50 € asigna", AssignmentD(airline, 120, Costs(50, 2500, 35)), "vuelos")
+
+    # D escoge el avión más pequeño que cabe
+    aircrafts.append(Aircraft("GRAN", "B777", 350, "LEBL"))
+    aircrafts.append(Aircraft("PEQU", "A220-100", 110, "LEBL"))
+    AssignmentC(airline, 120)
+    print("C asigna A11 a", flights[1].aircraft)          # AAAA (el primero que encuentra)
+    AssignmentD(airline, 120, costs)
+    print("D asigna A11 a", flights[1].aircraft)          # PEQU (el más pequeño que cabe)
+
+    # --- Ahora con los datos de los ficheros ---
     airline = Airline("Mi aerolínea", LoadAircrafts("Aircrafts.txt"),
                       LoadFlights("operations.txt"), LoadAirports("Airports.txt"))
+    costs = LoadCosts("costs.txt")
     PrintAirline(airline)
 
-    print("\n===== Algoritmo A =====")
-    print(AssignmentA(airline), "vuelos asignados")
-    print("Asignados:")
-    PrintFlights(AssignedFlights(airline.operations))
-    print("Sin asignar:")
-    PrintFlights(UnassignedFlights(airline.operations))
+    letras = ["A", "B", "C", "D"]
+    n = 0
+    while n < 4:
+        print("\n===== Algoritmo", letras[n], "=====")
+        print(RunAlgorithm(airline, letras[n], 120, costs), "vuelos asignados")
+        print("Asignados:")
+        PrintFlights(AssignedFlights(airline.operations))
+        print("Sin asignar:")
+        PrintFlights(UnassignedFlights(airline.operations))
+        n = n + 1
 
-    print("\n===== Algoritmo B =====")
-    print(AssignmentB(airline), "vuelos asignados")
-    print("Asignados:")
-    PrintFlights(AssignedFlights(airline.operations))
-    print("Sin asignar:")
-    PrintFlights(UnassignedFlights(airline.operations))
-    print("Vuelos de OY-PSC:")
-    PrintFlights(FlightsOfAircraft(airline, "OY-PSC"))
+    AssignmentC(airline, 120)
+    print("\nVuelos de OY-PSA con el algoritmo C:")
+    PrintFlights(FlightsOfAircraft(airline, "OY-PSA"))
 
-    print("\n===== Aviones al final del día (algoritmo B) =====")
+    print("\n===== Guardar y recuperar asignaciones =====")
+    copia = GetAssignments(airline)
+    AssignmentA(airline)
+    SetAssignments(airline, copia)
+    print(len(AssignedFlights(airline.operations)), "asignados (tienen que ser los 15 de C)")
+
+    print("\n===== Aviones al final del día (algoritmo C) =====")
     SaveEndOfDay(airline, "prueba_fin_dia.txt")
     PrintAircrafts(LoadAircrafts("prueba_fin_dia.txt"))
 
+    print("\n===== Beneficios =====")
+    PrintBenefits(CompareBenefits(airline, costs, 120))
+
+    print("\n===== PDF =====")
+    print(GeneratePDF(airline, "OY-PSA", costs, "C", "prueba_plan.pdf"), "vuelos en el PDF")
+    print(GeneratePDF(airline, "XXXX", costs, "C", "prueba_plan2.pdf"))      # no existe: -1
+    AssignmentA(airline)
+    print(GeneratePDF(airline, "OY-PSA", costs, "A", "prueba_plan3.pdf"))    # 1 vuelo
+    ResetAssignments(airline.operations)
+    print(GeneratePDF(airline, "OY-PSA", costs, "-", "prueba_plan4.pdf"))    # sin vuelos: 0
+    AssignmentC(airline, 120)
+
+    print("\n===== Versión 4 =====")
+    print("Distancia LEBL-EGLL:", round(Distance(airline.airports[FindAirport(airline.airports, "LEBL")],
+                                                 airline.airports[FindAirport(airline.airports, "EGLL")])),
+          "km (tienen que salir unos 1150)")
+    print("Columna: [" + Column("abc", 6) + "]")
+    informe = FlightReport(airline)
+    k = 0
+    while k < len(informe):
+        print(informe[k])
+        k = k + 1
+    print(SaveReport(informe, "prueba_informe.txt"))
+    print(DeparturesPerAirport(airline))
+    simulacion = SimulateDays(airline, "C", 120, costs, 5)
+    d = 0
+    while d < len(simulacion):
+        print("Día", d + 1, ":", simulacion[d][0], "vuelos,", round(simulacion[d][1]), "€")
+        d = d + 1
+    print("Después de simular, OY-PSA sigue empezando en", airline.fleet[0].airport)
+
     # Gráficos
     PlotFlights(airline)
-    PlotComparison(airline)
-    print(PlotRoutes(airline, "OY-PSC"))
+    PlotComparison(airline, 120, costs)
+    PlotBenefits(airline, costs, 120)
+    print(PlotRoutes(airline, "OY-PSA"))
     print(PlotRoutes(airline, ""))
     print(GenerateKML(airline, "", "prueba_rutas.kml"), "rutas en el KML")
-
+    print(PlotFleetGantt(airline, "C"), "vuelos en el Gantt")
+    PlotSimulation(airline, "C", 120, costs, 7)
+    print(PlotMissingAircraft(airline, "C"))
