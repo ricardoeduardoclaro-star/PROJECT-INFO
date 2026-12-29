@@ -12,7 +12,7 @@ class Flight:
         self.arrivalTime = arrivalTime              # "HH:MM"
         self.passengers = passengers                # entero
         self.aircraft = ""                          # callsign del avión asignado ("" = sin asignar)
-
+        self.delay= 0
 
 def PrintFlight(flight):
     # Escribe en consola los datos del vuelo
@@ -20,6 +20,10 @@ def PrintFlight(flight):
         avion = "sin asignar"
     else:
         avion = "avión " + flight.aircraft
+    retraso = ""
+    if flight.delay > 0:
+        retraso = "(retrasado " + str(flight.delay) + " min: sale a las " + \
+                  MinutesToTime(DepartureMinutes(flight)) + ")" 
     print(flight.ID, flight.departureAirport, flight.arrivalAirport,
           flight.departureTime, flight.arrivalTime, flight.passengers, avion)
 
@@ -41,6 +45,30 @@ def FlightDuration(flight):
         #Utilizado en el examen de proyecto para agilizar las funciones, importante la salida bien mencionado anteriormente
     
     return llegada - salida
+
+def MinutesToTime(minutos):
+    # Convierte minutos desde las 00:00 en "HH:MM" (si pasa de las 24:00 vuelve a empezar)
+    minutos = minutos % (24 * 60)
+    h = minutos // 60
+    m = minutos % 60
+    texto = ""
+    if h < 10:
+        texto = "0"
+    texto = texto + str(h) + ":"
+    if m < 10:
+        texto = texto + "0"
+    return texto + str(m)
+
+
+def DepartureMinutes(flight):
+    # Minuto del día en que sale de verdad el vuelo (hora programada + retraso)
+    return TimeToMinutes(flight.departureTime) + flight.delay
+
+
+def ArrivalMinutes(flight):
+    # Minuto del día en que llega de verdad el vuelo (puede pasar de 24*60
+    # si llega después de medianoche)
+    return DepartureMinutes(flight) + FlightDuration(flight)
 
 
 def CorrectTime(time):
@@ -90,23 +118,46 @@ def PrintFlights(flights):
     for f in flights:
         PrintFlight(f)
 
+def FindFlight(flights, ID):
+    # Devuelve la posición del vuelo con ese ID, o -1 si no está
+    i = 0
+    while i < len(flights):
+        if flights[i].ID == ID:
+            return i
+        i = i + 1
+    return -1
 
 def AddFlight(flights, flight):
-    # Añade el vuelo a la lista
+    # Añade el vuelo a la lista.
+    # Devuelve 0 si lo ha añadido y -1 si ya había un vuelo con ese ID.
+    if FindFlight(flights, flight.ID) != -1:
+        return -1
     flights.append(flight)
-
+    return 0
 
 def RemoveFlight(flights, ID):
     # Elimina el vuelo con ese ID.
     # Devuelve 0 si lo ha eliminado y -1 si no estaba en la lista.
+    i = FindFlight(flights, ID)
+    if i == -1:
+        return -1
+    del flights[i]
+    return 0
+
+def SortByDeparture(flights):
+    # Devuelve una lista NUEVA con los mismos vuelos ordenados por hora de salida
+    # (la lista original no cambia). Usamos el método de inserción: cada vuelo
+    # se coloca delante del primer vuelo que sale más tarde que él.
+    ordenados = []
     i = 0
     while i < len(flights):
-        if flights[i].ID == ID:
-            del flights[i]
-            return 0
+        vuelo = flights[i]
+        j = 0
+        while j < len(ordenados) and DepartureMinutes(ordenados[j]) <= DepartureMinutes(vuelo):
+            j = j + 1
+        ordenados.insert(j, vuelo)
         i = i + 1
-    return -1
-
+    return ordenados
 
 def ResetAssignments(flights):
     # Deja todos los vuelos sin avión asignado
@@ -163,6 +214,13 @@ if __name__ == "__main__":
     print("--- Asignados / sin asignar ---")
     flights[0].aircraft = "OY-PSA"         # asignamos a mano un vuelo para probar
     print(len(AssignedFlights(flights)), "asignados,", len(UnassignedFlights(flights)), "sin asignar")
+    
+    print("--- Ordenar por hora de salida ---")
+    desordenados = [Flight("X3", "LEBL", "EGLL", "18:00", "20:00", 100),
+                    Flight("X1", "LEBL", "EGLL", "06:00", "08:00", 100),
+                    Flight("X2", "LEBL", "EGLL", "12:00", "14:00", 100)]
+    PrintFlights(SortByDeparture(desordenados))       # X1, X2, X3
     PrintFlight(flights[0])
+    flights[0].delay = 30
     ResetAssignments(flights)
-    print("Después de reiniciar:", len(AssignedFlights(flights)), "asignados")
+    print("Después de reiniciar:", len(AssignedFlights(flights)), "asignados, retraso", flights[0].delay)
