@@ -45,6 +45,15 @@ def ShowResults():
                        " vuelos asignados y " + str(len(sinAsignar)) + " sin asignar")
 
 
+def GetMaxDelay():
+    # Lee el retraso máximo de la casilla. Devuelve -1 (y avisa) si no es correcto.
+    texto = delayEntry.get().strip()
+    if not texto.isdigit():
+        messagebox.showerror("Error", "El retraso máximo tiene que ser un número entero de minutos")
+        return -1
+    return int(texto)
+
+
 def RunAlgorithm(letra):
     global ultimoAlgoritmo
     if len(airline.fleet) == 0 or len(airline.operations) == 0:
@@ -65,7 +74,15 @@ def AlgorithmAButton():
 
 def AlgorithmBButton():
     RunAlgorithm("B")
+    
+def AlgorithmCButton():
+    # Botón del algoritmo C
+    RunAlgorithmButton("C")
 
+
+def AlgorithmDButton():
+    # Botón del algoritmo D
+    RunAlgorithmButton("D")
 
 # ---------------- Funciones de los aviones ----------------
 
@@ -87,9 +104,14 @@ def LoadAircraftsButton():
         ShowAircrafts()
         ClearResults()
         ShowFlights()
-
+         WarnIgnoredLines(aircraftFile.get(), len(fleet), "aviones")
 
 def SaveAircraftsButton():
+    # Guarda los aviones en el fichero escrito en la casilla.
+    # Si la lista está vacía no guardamos, para no borrar sin querer el fichero
+    if len(airline.fleet) == 0:
+        messagebox.showwarning("Aviso", "No hay aviones que guardar")
+        return
     try:
         SaveAircrafts(airline.fleet, aircraftFile.get())
         messagebox.showinfo("Guardado", "Aviones guardados en " + aircraftFile.get())
@@ -98,6 +120,7 @@ def SaveAircraftsButton():
 
 
 def AddAircraftButton():
+    # Comprueba los datos de las casillas y, si son correctos, añade el avión
     callsign = callsignEntry.get().strip()
     type = typeEntry.get().strip()
     capacity = capacityEntry.get().strip()
@@ -105,12 +128,13 @@ def AddAircraftButton():
     # Comprobamos los datos antes de añadir
     if callsign == "" or type == "" or " " in callsign or " " in type:
         messagebox.showerror("Error", "Escribe callsign y tipo (sin espacios)")
-    elif not capacity.isdigit():
-        messagebox.showerror("Error", "La capacidad tiene que ser un número entero")
+    elif not capacity.isdigit() or int(capacity) == 0:
+        messagebox.showerror("Error", "La capacidad tiene que ser un número entero mayor que 0")
     elif len(airport) != 4 or not airport.isalpha():
         messagebox.showerror("Error", "El aeropuerto es un código ICAO de 4 letras")
+    elif AddAircraft(airline.fleet, Aircraft(callsign, type, int(capacity), airport)) == -1:
+        messagebox.showerror("Error", "Ya hay un avión con el callsign " + callsign)
     else:
-        AddAircraft(airline.fleet, Aircraft(callsign, type, int(capacity), airport))
         ShowAircrafts()
         ClearResults()
         ShowFlights()
@@ -153,9 +177,14 @@ def LoadFlightsButton():
         airline.operations = flights
         ClearResults()
         ShowFlights()
-
+        WarnIgnoredLines(flightFile.get(), len(flights), "vuelos")
 
 def SaveFlightsButton():
+    # Guarda los vuelos en el fichero escrito en la casilla.
+    # Si la lista está vacía no guardamos, para no borrar sin querer el fichero
+    if len(airline.operations) == 0:
+        messagebox.showwarning("Aviso", "No hay vuelos que guardar")
+        return
     try:
         SaveFlights(airline.operations, flightFile.get())
         messagebox.showinfo("Guardado", "Vuelos guardados en " + flightFile.get())
@@ -164,6 +193,7 @@ def SaveFlightsButton():
 
 
 def AddFlightButton():
+    # Comprueba los datos de las casillas y, si son correctos, añade el vuelo
     ID = idEntry.get().strip()
     dep = depEntry.get().strip().upper()
     arr = arrEntry.get().strip().upper()
@@ -172,14 +202,19 @@ def AddFlightButton():
     pax = paxEntry.get().strip()
     if ID == "" or " " in ID:
         messagebox.showerror("Error", "Escribe un ID sin espacios")
-    elif len(dep) != 4 or len(arr) != 4:
+    elif len(dep) != 4 or len(arr) != 4 or not dep.isalpha() or not arr.isalpha():
         messagebox.showerror("Error", "Los aeropuertos son códigos ICAO de 4 letras")
+    elif dep == arr:
+        messagebox.showerror("Error", "El aeropuerto de salida y el de llegada no pueden ser el mismo")
     elif not CorrectTime(timeD) or not CorrectTime(timeA):
         messagebox.showerror("Error", "Las horas tienen que tener el formato HH:MM")
+    elif timeD == timeA:
+        messagebox.showerror("Error", "La hora de salida y la de llegada no pueden ser la misma")
     elif not pax.isdigit():
         messagebox.showerror("Error", "Los pasajeros tienen que ser un número entero")
+    elif AddFlight(airline.operations, Flight(ID, dep, arr, timeD, timeA, int(pax))) == -1:
+        messagebox.showerror("Error", "Ya hay un vuelo con el ID " + ID)
     else:
-        AddFlight(airline.operations, Flight(ID, dep, arr, timeD, timeA, int(pax)))
         ClearResults()
         ShowFlights()
         for e in [idEntry, depEntry, arrEntry, timeDEntry, timeAEntry, paxEntry]:
@@ -207,16 +242,23 @@ def ShowAirports():
 
 
 def LoadAirportsButton():
+    # Carga los aeropuertos del fichero escrito en la casilla
     airports = LoadAirports(airportFile.get())
     if len(airports) == 0:
         messagebox.showerror("Error", "No se ha podido leer el fichero o no contiene aeropuertos válidos\n"
-                             "(formato: CODIGO LATITUD LONGITUD)")
+                             "(formato: CODIGO LATITUD LONGITUD TASA)")
     else:
         airline.airports = airports
         ShowAirports()
+        WarnIgnoredLines(airportFile.get(), len(airports), "aeropuertos")
 
 
 def SaveAirportsButton():
+    # Guarda los aeropuertos en el fichero escrito en la casilla.
+    # Si la lista está vacía no guardamos, para no borrar sin querer el fichero
+    if len(airline.airports) == 0:
+        messagebox.showwarning("Aviso", "No hay aeropuertos que guardar")
+        return
     try:
         SaveAirports(airline.airports, airportFile.get())
         messagebox.showinfo("Guardado", "Aeropuertos guardados en " + airportFile.get())
@@ -225,20 +267,23 @@ def SaveAirportsButton():
 
 
 def AddAirportButton():
+    # Comprueba los datos de las casillas y, si son correctos, añade el aeropuerto
     code = codeEntry.get().strip().upper()
     lat = ConvertCoordinate(latEntry.get().strip())
     lon = ConvertCoordinate(lonEntry.get().strip())
+    tasa = taxEntry.get().strip()
     if len(code) != 4 or not code.isalpha():
         messagebox.showerror("Error", "El código ICAO tiene que tener 4 letras")
     elif lat == None or lon == None or lat < -90 or lat > 90 or lon < -180 or lon > 180:
         messagebox.showerror("Error", "Coordenadas incorrectas.\nEjemplo: 41.2971 y 2.0785")
-    elif AddAirport(airline.airports, Airport(code, lat, lon)) == -1:
+    elif not tasa.isdigit():
+        messagebox.showerror("Error", "La tasa tiene que ser un número entero de euros")
+    elif AddAirport(airline.airports, Airport(code, lat, lon, int(tasa))) == -1:
         messagebox.showerror("Error", "Ya existe un aeropuerto con el código " + code)
     else:
         ShowAirports()
-        for e in [codeEntry, latEntry, lonEntry]:
+        for e in [codeEntry, latEntry, lonEntry, taxEntry]:
             e.delete(0, END)
-
 
 def RemoveAirportButton():
     seleccion = airportList.curselection()
@@ -275,11 +320,17 @@ def PlotButton():
 
 
 def ComparisonButton():
+    # Gráfico que compara los vuelos programados con los asignados por cada algoritmo
     if len(airline.fleet) == 0 or len(airline.operations) == 0:
         messagebox.showwarning("Aviso", "Primero carga los aviones y los vuelos")
+    elif costs == None or len(airline.airports) == 0:
+        messagebox.showwarning("Aviso", "Para comparar también el algoritmo D hacen falta los "
+                               "aeropuertos y los costes (ventana 'Análisis de beneficios')")
     else:
-        airline.name = nameEntry.get()
-        PlotComparison(airline)
+        maxDelay = GetMaxDelay()
+        if maxDelay != -1:
+            airline.name = nameEntry.get()
+            PlotComparison(airline, maxDelay, costs)
 
 
 def CheckRoutes():
@@ -327,6 +378,378 @@ def KMLButton():
             messagebox.showinfo("KML", str(n) + " rutas guardadas en " + kmlFile.get() +
                                 "\nÁbrelo con Google Earth para verlas sobre el mapa.")
 
+def OpenFile(filename):
+    # Abre el fichero con el programa que el ordenador tiene asociado a ese tipo de
+    # fichero (para los .kml normalmente es Google Earth Pro).
+    # Devuelve 0 si lo ha podido abrir y -1 si no.
+    ruta = os.path.abspath(filename)          # ruta completa del fichero
+    try:
+        if sys.platform.startswith("win"):            # Windows
+            os.startfile(ruta)
+            return 0
+        elif sys.platform == "darwin":                # macOS
+            resultado = subprocess.call(["open", ruta])
+        else:                                         # Linux
+            resultado = subprocess.call(["xdg-open", ruta])
+        if resultado == 0:
+            return 0
+        return -1
+    except:
+        return -1
+
+def KMLButton():
+    # Guarda las rutas en un fichero KML y lo abre directamente con Google Earth.
+    # Si el ordenador no tiene Google Earth Pro, abre Google Earth en el navegador
+    # y explica cómo cargar el fichero.
+    if CheckRoutes():
+        airline.name = nameEntry.get()
+        n = GenerateKML(airline, "", kmlFile.get())
+        if n == -1:
+            messagebox.showerror("Error", "No se ha podido crear el fichero " + kmlFile.get())
+        elif OpenFile(kmlFile.get()) == -1:
+            webbrowser.open("https://earth.google.com/web/")
+            messagebox.showinfo("Google Earth", str(n) + " rutas guardadas en:\n" +
+                                os.path.abspath(kmlFile.get()) +
+                                "\n\nNo se ha encontrado Google Earth Pro en el ordenador, así que se "
+                                "ha abierto Google Earth en el navegador. Para ver las rutas: menú "
+                                "Proyectos > Abrir > Importar archivo KML desde el ordenador, y "
+                                "escoge este fichero.")
+
+# ---------------- Plan del día en PDF ----------------
+
+def PDFButton():
+    # Crea el PDF con el plan del día del avión seleccionado en la lista de la flota
+    global costs
+    if ultimoAlgoritmo == "":
+        messagebox.showwarning("Aviso", "Primero ejecuta uno de los algoritmos (A, B, C o D)")
+        return
+    seleccion = aircraftList.curselection()
+    if len(seleccion) == 0:
+        messagebox.showwarning("Aviso", "Selecciona un avión en la lista de la flota")
+        return
+    if costs == None:
+        costs = LoadCosts("costs.txt")
+    if costs == None:
+        messagebox.showerror("Error", "No se han podido leer los costes (costs.txt).\n"
+                             "Escríbelos en la ventana de beneficios.")
+        return
+    callsign = airline.fleet[seleccion[0]].callsign
+    filename = "plan_" + callsign + ".pdf"
+    airline.name = nameEntry.get()
+    n = GeneratePDF(airline, callsign, costs, ultimoAlgoritmo, filename)
+    if n == 0:
+        messagebox.showinfo("PDF", "El avión " + callsign + " no tiene vuelos asignados hoy "
+                            "(algoritmo " + ultimoAlgoritmo + "), así que no hay plan que imprimir")
+    elif n == -1:
+        messagebox.showerror("Error", "No se ha podido crear el fichero " + filename +
+                             "\n(¿está abierto en otro programa?)")
+    else:
+        messagebox.showinfo("PDF", "Plan del día de " + callsign + " (" + str(n) +
+                            " vuelos) guardado en " + filename)
+# ---------------- Ventana de beneficios ----------------
+
+def ReadCostsEntries():
+    # Lee los costes de las casillas de la ventana de beneficios.
+    # Devuelve un objeto Costs, o None (y avisa) si algún valor no es correcto.
+    valores = []
+    for e in [ticketEntry, salaryEntry, fuelEntry]:
+        try:
+            v = float(e.get().strip().replace(",", "."))
+        except:
+            v = -1
+        if v < 0:
+            messagebox.showerror("Error", "Los costes tienen que ser números positivos", parent=benefitsWindow)
+            return None
+        valores.append(v)
+    return Costs(valores[0], valores[1], valores[2])
+
+
+def FillCostsEntries():
+    # Escribe en las casillas los costes actuales
+    for e in [ticketEntry, salaryEntry, fuelEntry]:
+        e.delete(0, END)
+    if costs != None:
+        ticketEntry.insert(0, str(costs.ticket))
+        salaryEntry.insert(0, str(costs.salary))
+        fuelEntry.insert(0, str(costs.fuelPerMinute))
+
+
+def LoadCostsButton():
+    # Carga los costes del fichero y los escribe en las casillas
+    global costs
+    c = LoadCosts(costsFile.get())
+    if c == None:
+        messagebox.showerror("Error", "No se ha podido leer el fichero de costes\n"
+                             "(tiene que tener TICKET, SALARY y FUELPERMINUTE)", parent=benefitsWindow)
+    else:
+        costs = c
+        FillCostsEntries()
+
+
+def SaveCostsButton():
+    # Guarda en el fichero los costes escritos en las casillas
+    global costs
+    c = ReadCostsEntries()
+    if c != None:
+        try:
+            SaveCosts(c, costsFile.get())
+            costs = c
+            messagebox.showinfo("Guardado", "Costes guardados en " + costsFile.get(), parent=benefitsWindow)
+        except:
+            messagebox.showerror("Error", "No se ha podido guardar el fichero", parent=benefitsWindow)
+
+
+def CheckBenefits():
+    # Comprueba que hay datos para calcular beneficios. Devuelve los costes o None.
+    global costs
+    if len(airline.fleet) == 0 or len(airline.operations) == 0:
+        messagebox.showwarning("Aviso", "Primero carga los aviones y los vuelos", parent=benefitsWindow)
+        return None
+    if len(airline.airports) == 0:
+        messagebox.showwarning("Aviso", "Primero carga los aeropuertos (tienen las tasas)",
+                               parent=benefitsWindow)
+        return None
+    c = ReadCostsEntries()
+    if c != None:
+        costs = c
+    return c
+
+
+def ComputeBenefitsButton():
+    # Calcula los beneficios de los cuatro algoritmos y rellena la tabla
+    c = CheckBenefits()
+    if c == None:
+        return
+    maxDelay = GetMaxDelay()
+    if maxDelay == -1:
+        return
+    resultados = CompareBenefits(airline, c, maxDelay)
+    # Buscamos el algoritmo con más beneficio para destacarlo
+    mejor = 0
+    j = 1
+    while j < 4:
+        if resultados[j][7] > resultados[mejor][7]:
+            mejor = j
+        j = j + 1
+    # Rellenamos la tabla
+    i = 0
+    while i < 8:
+        j = 0
+        while j < 4:
+            valor = round(resultados[j][i])
+            if i >= 2:
+                texto = str(valor) + " €"
+            else:
+                texto = str(valor)
+            color = "black"
+            if i == 7:
+                if valor >= 0:
+                    color = "#2e8b57"
+                else:
+                    color = "#c0392b"
+            fondo = "white"
+            if j == mejor:
+                fondo = "#e3f4e8"
+            tablaLabels[i][j].config(text=texto, fg=color, bg=fondo)
+            j = j + 1
+        i = i + 1
+    letra = ["A", "B", "C", "D"][mejor]
+    if resultados[mejor][7] >= 0:
+        texto = "El algoritmo " + letra + " da el mayor beneficio: " + str(round(resultados[mejor][7])) + " €"
+    else:
+        texto = "Con estos precios todos pierden dinero; el que menos pierde es el " + letra
+    conclusionLabel.config(text=texto + "  (retraso máximo en C y D: " + str(maxDelay) + " min)")
+
+
+def PlotBenefitsButton():
+    # Gráfico de ingresos, costes y beneficio de cada algoritmo
+    c = CheckBenefits()
+    if c == None:
+        return
+    maxDelay = GetMaxDelay()
+    if maxDelay != -1:
+        airline.name = nameEntry.get()
+        PlotBenefits(airline, c, maxDelay)
+
+
+def OpenBenefitsWindow():
+    # Abre la ventana de beneficios: casillas con los costes y tabla con los
+    # resultados de los cuatro algoritmos
+    global benefitsWindow, ticketEntry, salaryEntry, fuelEntry, costsFile
+    global tablaLabels, conclusionLabel
+    # Si ya está abierta, solo la ponemos delante
+    if benefitsWindow != None and benefitsWindow.winfo_exists():
+        benefitsWindow.lift()
+        return
+    benefitsWindow = Toplevel(window)
+    benefitsWindow.title("Análisis de beneficios")
+    benefitsWindow.configure(bg=FONDO)
+
+    Label(benefitsWindow, text="Beneficios del día según el algoritmo", font=("Arial", 15, "bold"),
+          bg=FONDO, fg=AZUL).grid(row=0, column=0, pady=8, padx=10)
+
+    # Costes
+    costsFrame = LabelFrame(benefitsWindow, text=" Precios y costes ", font=fuenteMarco, fg=AZUL,
+                            padx=8, pady=5)
+    costsFrame.grid(row=1, column=0, padx=10, pady=5, sticky=W + E)
+    Label(costsFrame, text="Precio del billete (TICKET, €):", font=fuente).grid(row=0, column=0, sticky=W)
+    ticketEntry = Entry(costsFrame, width=10)
+    ticketEntry.grid(row=0, column=1, padx=5)
+    Label(costsFrame, text="Tripulación por vuelo (SALARY, €):", font=fuente).grid(row=1, column=0, sticky=W)
+    salaryEntry = Entry(costsFrame, width=10)
+    salaryEntry.grid(row=1, column=1, padx=5)
+    Label(costsFrame, text="Combustible por minuto (FUELPERMINUTE, €):",
+          font=fuente).grid(row=2, column=0, sticky=W)
+    fuelEntry = Entry(costsFrame, width=10)
+    fuelEntry.grid(row=2, column=1, padx=5)
+    Label(costsFrame, text="Fichero:", font=fuente).grid(row=0, column=2, padx=(20, 0))
+    costsFile = Entry(costsFrame, width=14)
+    costsFile.insert(0, "costs.txt")
+    costsFile.grid(row=0, column=3)
+    Button(costsFrame, text="Cargar", width=8, bg=AZUL, fg="white",
+           command=LoadCostsButton).grid(row=1, column=3, pady=2)
+    Button(costsFrame, text="Guardar", width=8, bg=AZUL, fg="white",
+           command=SaveCostsButton).grid(row=2, column=3, pady=2)
+    Label(costsFrame, text="Las tasas de cada aeropuerto están en la lista de aeropuertos. "
+          "El algoritmo D también usa estos costes.",
+          font=("Arial", 9), fg="gray").grid(row=3, column=0, columnspan=4, sticky=W, pady=(4, 0))
+    FillCostsEntries()
+
+    # Tabla de resultados
+    tablaFrame = LabelFrame(benefitsWindow, text=" Resultados ", font=fuenteMarco, fg=AZUL, padx=8, pady=5)
+    tablaFrame.grid(row=2, column=0, padx=10, pady=5, sticky=W + E)
+    titulos = ["", "Algoritmo A", "Algoritmo B", "Algoritmo C", "Algoritmo D"]
+    j = 0
+    while j < 5:
+        Label(tablaFrame, text=titulos[j], font=("Arial", 10, "bold"), width=14).grid(row=0, column=j)
+        j = j + 1
+    nombres = ["Vuelos asignados", "Pasajeros", "Ingresos", "Tripulación", "Combustible",
+               "Tasas aeropuerto", "Costes totales", "BENEFICIO"]
+    tablaLabels = []
+    i = 0
+    while i < 8:
+        negrita = "normal"
+        if i == 7:
+            negrita = "bold"
+        Label(tablaFrame, text=nombres[i], font=("Arial", 10, negrita), anchor=W,
+              width=16).grid(row=i + 1, column=0, sticky=W)
+        fila = []
+        j = 0
+        while j < 4:
+            l = Label(tablaFrame, text="-", font=("Arial", 10, negrita), width=14, bg="white",
+                      relief=GROOVE, anchor=E, padx=6)
+            l.grid(row=i + 1, column=j + 1, padx=1, pady=1)
+            fila.append(l)
+            j = j + 1
+        tablaLabels.append(fila)
+        i = i + 1
+    conclusionLabel = Label(tablaFrame, text="Pulsa 'Calcular' para comparar los cuatro algoritmos",
+                            font=("Arial", 10, "bold"), fg=AZUL)
+    conclusionLabel.grid(row=9, column=0, columnspan=5, pady=6)
+
+    botones = Frame(benefitsWindow, bg=FONDO)
+    botones.grid(row=3, column=0, pady=8)
+    Button(botones, text="Calcular", width=14, bg=VERDE, fg="white", font=("Arial", 10, "bold"),
+           command=ComputeBenefitsButton).pack(side=LEFT, padx=5)
+    Button(botones, text="Gráfico de beneficios", width=20, bg=NARANJA, fg="white",
+           font=("Arial", 10, "bold"), command=PlotBenefitsButton).pack(side=LEFT, padx=5)
+
+
+# ---------------- Funciones extra (versión 4) ----------------
+
+def CheckAlgorithm():
+    # Comprueba que se ha ejecutado algún algoritmo. Devuelve True o False.
+    if ultimoAlgoritmo == "":
+        messagebox.showwarning("Aviso", "Primero ejecuta uno de los algoritmos (A, B, C o D)")
+        return False
+    return True
+
+
+def GanttButton():
+    # Diagrama con la ocupación de cada avión durante el día
+    if CheckAlgorithm():
+        airline.name = nameEntry.get()
+        PlotFleetGantt(airline, ultimoAlgoritmo)
+
+
+def MissingAircraftButton():
+    # Gráfico de los aeropuertos donde se quedan vuelos sin avión
+    if CheckAlgorithm():
+        PlotMissingAircraft(airline, ultimoAlgoritmo)
+
+
+def SimulationButton():
+    # Simula varios días seguidos con el último algoritmo ejecutado
+    if not CheckAlgorithm():
+        return
+    texto = daysEntry.get().strip()
+    if not texto.isdigit() or int(texto) < 2 or int(texto) > 30:
+        messagebox.showerror("Error", "El número de días tiene que ser un entero entre 2 y 30")
+        return
+    if costs == None or len(airline.airports) == 0:
+        messagebox.showwarning("Aviso", "Para calcular el beneficio de cada día hacen falta los "
+                               "aeropuertos y los costes (ventana 'Análisis de beneficios')")
+        return
+    maxDelay = GetMaxDelay()
+    if maxDelay == -1:
+        return
+    airline.name = nameEntry.get()
+    PlotSimulation(airline, ultimoAlgoritmo, maxDelay, costs, int(texto))
+
+
+def SaveReportButton():
+    # Guarda el informe que se está mostrando en un fichero de texto
+    lineas = FlightReport(airline)
+    if SaveReport(lineas, reportFile.get()) == -1:
+        messagebox.showerror("Error", "No se ha podido guardar el fichero", parent=reportWindow)
+    else:
+        messagebox.showinfo("Guardado", "Informe guardado en " + reportFile.get(), parent=reportWindow)
+
+
+def ReportButton():
+    # Abre una ventana con el informe de distancias, velocidades, CO2 y revisión de datos
+    global reportWindow, reportFile
+    if len(airline.operations) == 0:
+        messagebox.showwarning("Aviso", "Primero carga los vuelos")
+        return
+    if len(airline.airports) == 0:
+        messagebox.showwarning("Aviso", "Primero carga los aeropuertos (hacen falta sus coordenadas)")
+        return
+    airline.name = nameEntry.get()
+    lineas = FlightReport(airline)
+
+    # Si la ventana ya estaba abierta la cerramos para crearla con los datos nuevos
+    if reportWindow != None and reportWindow.winfo_exists():
+        reportWindow.destroy()
+    reportWindow = Toplevel(window)
+    reportWindow.title("Informe de vuelos, CO2 y revisión de datos")
+
+    # Cuadro de texto con barra de desplazamiento
+    marco = Frame(reportWindow)
+    marco.pack(padx=8, pady=8)
+    barra = Scrollbar(marco)
+    barra.pack(side=RIGHT, fill=Y)
+    texto = Text(marco, width=82, height=34, font=fuenteLista, wrap=WORD, yscrollcommand=barra.set)
+    texto.pack(side=LEFT)
+    barra.config(command=texto.yview)
+    i = 0
+    while i < len(lineas):
+        texto.insert(END, lineas[i] + "\n")
+        # Los avisos de la revisión de datos en rojo
+        if lineas[i].startswith("- "):
+            texto.tag_add("aviso", "end-2l", "end-1l")
+        i = i + 1
+    texto.tag_config("aviso", foreground="#c0392b")
+    texto.config(state=DISABLED)       # para que no se pueda escribir encima
+
+    abajo = Frame(reportWindow)
+    abajo.pack(pady=(0, 8))
+    Label(abajo, text="Fichero:", font=fuente).pack(side=LEFT)
+    reportFile = Entry(abajo, width=24)
+    reportFile.insert(0, "informe_vuelos.txt")
+    reportFile.pack(side=LEFT, padx=4)
+    Button(abajo, text="Guardar informe", width=16, bg=VERDE, fg="white",
+           command=SaveReportButton).pack(side=LEFT, padx=4)
 
 # ================= Ventana =================
 
