@@ -24,6 +24,8 @@ def LoadAircrafts(filename):
         return aircrafts
 
     line = F.readline()
+     # Las líneas sin el formato correcto ,como la cabecera, se ignoran, y también
+    # las de un avión con un callsign que ya ha salido antes en el fichero.
     while line != "":                  # "" quiere decir que ya no hay más líneas
         trozos = line.split()
         if len(trozos) == 4 and trozos[2].isdigit():
@@ -47,17 +49,30 @@ def PrintAircrafts(aircrafts):
     # Escribe en consola todos los aviones de la lista
     for a in aircrafts:
         PrintAircraft(a)
-
+        
+def FindAircraft(aircrafts, callsign):
+    # Devuelve la posición del avión con ese callsign, o -1 si no está.Usamos estructuras para facilitar todo
+    i = 0
+    while i < len(aircrafts):
+        if aircrafts[i].callsign == callsign:
+            return i
+        i = i + 1
+    return -1
 
 def AddAircraft(aircrafts, aircraft):
     # Añade el avión a la lista
+    # Devuelve 0 si lo ha añadido y -1 si ya había un avión con ese callsign
+    # (no puede haber dos iguales porque los vuelos se asignan por callsign)
+    if FindAircraft(aircrafts, aircraft.callsign) != -1:
+        return -1
     aircrafts.append(aircraft)
+    return 0
 
 
 def RemoveAircraft(aircrafts, callsign):
-    # Elimina el avión con ese callsign.
-    # Devuelve 0 si lo ha eliminado y -1 si no estaba en la lista.
-    i = 0
+    # Elimina el avión con ese callsign
+    # Devuelve 0 si lo ha eliminado y -1 si no estaba en la lista
+    i = 0  #Podriamos usar la funcion findaircraft para faciliatar todo, es el mmismo codigo.
     while i < len(aircrafts):
         if aircrafts[i].callsign == callsign:
             del aircrafts[i]
