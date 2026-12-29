@@ -7,7 +7,7 @@ class Airport:
         self.code = code            # código ICAO (4 letras)
         self.latitude = latitude    # latitud en grados (+ norte, - sur)
         self.longitude = longitude  # longitud en grados (+ este, - oeste)
-
+        self.tax= tax #tasa que paga cada vuelo que sale o llega aquí
 
 def PrintAirport(airport):
     # Escribe en consola los datos del aeropuerto
@@ -41,10 +41,10 @@ def ConvertCoordinate(text):
 
 
 def LoadAirports(filename):
-    # Lee el fichero línea a línea y devuelve la lista de aeropuertos.
+    # Lee el fichero línea a línea y devuelve la lista de aeropuertos
     # Formato de cada línea: CODIGO LATITUD LONGITUD
-    # Si el fichero no existe devuelve una lista vacía.
-    # Las líneas sin el formato correcto (como la cabecera) se ignoran.
+    # Si el fichero no existe devuelve una lista vacía
+    # Las líneas sin el formato correcto (como la cabecera) se ignoran
     airports = []
     try:
         F = open(filename, "r")
@@ -92,7 +92,14 @@ def FindAirport(airports, code):
             return i
         i = i + 1
     return -1
-
+    
+def GetTax(airports, code):
+    # Devuelve la tasa del aeropuerto con ese código (0 si no está en la lista)
+    i = FindAirport(airports, code)
+    if i == -1:
+        return 0
+    return airports[i].tax
+    
 
 def AddAirport(airports, airport):
     # Añade el aeropuerto a la lista.
