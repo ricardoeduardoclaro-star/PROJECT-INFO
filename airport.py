@@ -58,7 +58,7 @@ def LoadAirports(filename):
             lat = ConvertCoordinate(trozos[1])
             lon = ConvertCoordinate(trozos[2])
             if lat != None and lon != None:
-                airports.append(Airport(trozos[0], lat, lon))
+                airports.append(Airport(trozos[0], lat, lon,0))
         line = F.readline()
     F.close()
     return airports
