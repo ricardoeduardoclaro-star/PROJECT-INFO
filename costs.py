@@ -30,7 +30,7 @@ def LoadCosts(filename):
     salary = -1
     fuel = -1
     line = F.readline()
-    while line != "":                  # "" quiere decir que ya no hay más líneas
+    while line != "":                  
         trozos = line.split()
         if len(trozos) == 2:
             try:
