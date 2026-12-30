@@ -8,7 +8,7 @@ Link video: https://youtu.be/l8QPDRwiWh4
 ---
 
 ### Versió 2:
-Coemença a assignar els vols programats als avions disponibles de manera automàtica. Primer de tot, afegim la ubicació inicial dels avions i un sistema per gestionar aeroports amb les seves coordenades geogràfiques. Després, implementem dos mètodes d'assignació diferents: l'algorisme A, on cada avió fa com a màxim un vol al dia, i l'algorisme B, que permet fer fins a dos vols si l'aeroport d'arribada del primer coincideix amb el de sortida del següent i hi ha un marge mínim de dues hores. A més a més, el programa calcula on acaba el dia cada avió per generar un fitxer nou actualitzat per al dia següent, i afegeix un gràfic de barres comparatiu i un mapa interactiu per veure les rutes de cada aparell.
+Coemença a assignar els vols programats als avions disponibles de manera automàtica. Primer de tot, afegim la ubicació inicial dels avions i un sistema per gestionar aeroports amb les seves coordenades geogràfiques. Després, implementem dos mètodes d'assignació diferents: l'algoritme A, on cada avió fa com a màxim un vol al dia, i l'algoritme B, que permet fer fins a dos vols si l'aeroport d'arribada del primer coincideix amb el de sortida del següent i hi ha un marge mínim de dues hores. A més a més, el programa calcula on acaba el dia cada avió per generar un fitxer nou actualitzat per al dia següent, i afegeix un gràfic de barres comparatiu i un mapa interactiu per veure les rutes de cada aparell.
 
 Link video: https://youtu.be/VP_npwlhpow
 
