@@ -3,7 +3,7 @@
 
 
 class Airport:
-    def __init__(self, code, latitude, longitude):
+    def __init__(self, code, latitude, longitude,tax):
         self.code = code            # código ICAO (4 letras)
         self.latitude = latitude    # latitud en grados (+ norte, - sur)
         self.longitude = longitude  # longitud en grados (+ este, - oeste)
@@ -122,7 +122,7 @@ def RemoveAirport(airports, code):
 
 # test section
 if __name__ == "__main__":
-    airport = Airport("LEBL", 41.2971, 2.0785)
+    airport = Airport("LEBL", 41.2971, 2.0785,0)
     PrintAirport(airport)
 
     print("--- Conversión de coordenadas ---")
@@ -138,8 +138,8 @@ if __name__ == "__main__":
 
     print("--- Buscar, añadir y eliminar ---")
     print(FindAirport(airports, "EKCH"), FindAirport(airports, "XXXX"))
-    print(AddAirport(airports, Airport("LEMD", 40.4719, -3.5626)))
-    print(AddAirport(airports, Airport("LEMD", 40.4719, -3.5626)))   # repetido: -1
+    print(AddAirport(airports, Airport("LEMD", 40.4719, -3.5626,0)))
+    print(AddAirport(airports, Airport("LEMD", 40.4719, -3.5626,0)))   # repetido: -1
     print(RemoveAirport(airports, "LEBL"))
     print(RemoveAirport(airports, "XXXX"))                          # no existe: -1
 
