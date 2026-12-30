@@ -277,7 +277,7 @@ def RunAlgorithm(airline, letra, maxDelay):
         return AssignmentA(airline)
     elif letra == "B":
         return AssignmentB(airline)
-   elif letra == "C":
+    elif letra == "C":
         return AssignmentC(airline, maxDelay)
     else:
         return AssignmentD(airline, maxDelay, costs)
