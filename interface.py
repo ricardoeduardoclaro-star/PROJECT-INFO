@@ -77,12 +77,12 @@ def AlgorithmBButton():
     
 def AlgorithmCButton():
     # Botón del algoritmo C
-    RunAlgorithmButton("C")
+    RunAlgorithm("C")
 
 
 def AlgorithmDButton():
     # Botón del algoritmo D
-    RunAlgorithmButton("D")
+    RunAlgorithm("D")
 
 # ---------------- Funciones de los aviones ----------------
 
@@ -104,7 +104,7 @@ def LoadAircraftsButton():
         ShowAircrafts()
         ClearResults()
         ShowFlights()
-         WarnIgnoredLines(aircraftFile.get(), len(fleet), "aviones")
+
 
 def SaveAircraftsButton():
     # Guarda los aviones en el fichero escrito en la casilla.
@@ -935,5 +935,6 @@ Button(graphFrame, text="Exportar rutas a Google Earth", width=26, bg=NARANJA, f
        command=KMLButton).pack(pady=2)
 
 window.mainloop()
+
 
 
