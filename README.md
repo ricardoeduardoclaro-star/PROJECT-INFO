@@ -15,7 +15,7 @@ Link video: https://youtu.be/VP_npwlhpow
 ---
 
 ### Versió 3:
-Implementem l'algoriTme C, que permet retardar la sortida d'un vol si així aconsegueix encaixar amb l'arribada d'un altre al mateix aeroport i respectar el marge mínim de dues hores. També afegim el càlcul de beneficis per als tres algorismes a partir dels ingressos (passatgers pel preu del bitllet) i de les despeses (sou fix de tripulació, combustible proporcional al temps de vol i taxes de cada aeroport, comptant dues vegades les escales), guardant aquests valors al fitxer costs.txt. També ampliem la interfície gràfica per mostrar els resultats i els beneficis de forma clara i afegim l'opció de seleccionar un avió i generar un fitxer PDF amb el seu pla de treball diari.
+Implementem l'algoritme C, que permet retardar la sortida d'un vol si així aconsegueix encaixar amb l'arribada d'un altre al mateix aeroport i respectar el marge mínim de dues hores. També afegim el càlcul de beneficis per als tres algorismes a partir dels ingressos (passatgers pel preu del bitllet) i de les despeses (sou fix de tripulació, combustible proporcional al temps de vol i taxes de cada aeroport, comptant dues vegades les escales), guardant aquests valors al fitxer costs.txt. També ampliem la interfície gràfica per mostrar els resultats i els beneficis de forma clara i afegim l'opció de seleccionar un avió i generar un fitxer PDF amb el seu pla de treball diari.
 
 Link video: https://youtu.be/VP_npwlhpow
 
