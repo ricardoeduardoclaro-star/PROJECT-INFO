@@ -1,14 +1,79 @@
-#ORGANIZADA Y hecha con IA para resolver de manera optima la interfaz  y que quede bonita
-# Interfaz gráfica (tkinter) para gestionar la aerolínea.
+# interface.py
+# ORGANIZADA Y hecha con IA para resolver de manera óptima la interfaz y que quede bonita
+# Interfaz gráfica (tkinter) para gestionar la aerolínea - Versión 4
+#
+# Organización del fichero:
+#   1. Variables globales
+#   2. Funciones que se ejecutan al pulsar cada botón, agrupadas por apartados
+#      (resultados, aviones, vuelos, aeropuertos, fin del día, gráficos, PDF,
+#      beneficios y funciones extra de la versión 4)
+#   3. Creación de la ventana principal con todos sus elementos
+
 from tkinter import *
 from tkinter import messagebox
+import os
+import sys
+import subprocess
+import webbrowser
 from airline import *
+
+# Trabajamos siempre en la carpeta donde está este fichero, así los ficheros de datos
+# (Aircrafts.txt, operations.txt...) se encuentran aunque el programa se ejecute
+# desde otra carpeta (por ejemplo, desde VS Code con otra carpeta abierta)
+os.chdir(os.path.dirname(os.path.abspath(__file__)))
+
+# ================= 1. Variables globales =================
 
 # La aerolínea con la que trabaja la aplicación (empieza vacía)
 airline = Airline("Mi aerolínea", [], [], [])
 
-# Algoritmo que se ha ejecutado por última vez ("" = ninguno, "A" o "B")
+# Algoritmo que se ha ejecutado por última vez ("" = ninguno, "A", "B", "C" o "D")
 ultimoAlgoritmo = ""
+
+# Precios y costes (se cargan de costs.txt al empezar; None si no se ha podido)
+costs = LoadCosts("costs.txt")
+
+# Ventanas secundarias (None mientras no están abiertas)
+benefitsWindow = None
+reportWindow = None
+
+
+# ================= 2. Funciones de los botones =================
+
+# ---------------- Lectura de ficheros ----------------
+
+def IgnoredLines(filename, cargados):
+    # Cuenta cuántas líneas del fichero no se han podido cargar: las líneas que no
+    # están vacías, menos la cabecera, menos los elementos cargados.
+    # Sirve para avisar al usuario si el fichero tenía líneas con errores.
+    try:
+        F = open(filename, "r")
+    except:
+        return 0
+    lineas = 0
+    primera = True
+    line = F.readline()
+    while line != "":
+        trozos = line.split()
+        if len(trozos) > 0:
+            # La cabecera es la primera línea si empieza por uno de estos nombres
+            esCabecera = primera and (trozos[0].upper() == "CALLSIGN" or trozos[0].upper() == "ID"
+                                      or trozos[0].upper() == "CODE")
+            if not esCabecera:
+                lineas = lineas + 1
+            primera = False
+        line = F.readline()
+    F.close()
+    return lineas - cargados
+
+
+def WarnIgnoredLines(filename, cargados, que):
+    # Si en el fichero había líneas que no se han podido cargar, avisa al usuario
+    ignoradas = IgnoredLines(filename, cargados)
+    if ignoradas > 0:
+        messagebox.showwarning("Aviso", "Se han cargado " + str(cargados) + " " + que + ", pero " +
+                               str(ignoradas) + " línea(s) del fichero tenían un formato incorrecto "
+                               "o estaban repetidas y no se han cargado.")
 
 
 # ---------------- Resultados de la asignación ----------------
@@ -32,14 +97,27 @@ def ShowResults():
     i = 0
     while i < len(asignados):
         f = asignados[i]
-        assignedList.insert(END, f.ID + "  " + f.departureAirport + "->" + f.arrivalAirport +
-                            "  " + f.departureTime + "-" + f.arrivalTime + "   " + f.aircraft)
+        texto = (f.ID + " " + f.departureAirport + "->" + f.arrivalAirport + " " +
+                 MinutesToTime(DepartureMinutes(f)) + "-" + MinutesToTime(ArrivalMinutes(f)) +
+                 " " + f.aircraft)
+        if f.delay > 0:
+            texto = texto + " +" + str(f.delay) + "'"
+        assignedList.insert(END, texto)
+        if f.delay > 0:
+            assignedList.itemconfig(END, fg="#c0392b")    # los retrasados en rojo
         i = i + 1
     i = 0
     while i < len(sinAsignar):
         f = sinAsignar[i]
-        unassignedList.insert(END, f.ID + "  " + f.departureAirport + "->" + f.arrivalAirport +
-                              "  " + f.departureTime + "-" + f.arrivalTime + "  " + str(f.passengers) + " pax")
+        texto = (f.ID + " " + f.departureAirport + "->" + f.arrivalAirport + " " +
+                 f.departureTime + "-" + f.arrivalTime + " " + str(f.passengers) + "p")
+        # Con el algoritmo D marcamos los vuelos que no se hacen porque pierden dinero
+        perdidas = ultimoAlgoritmo == "D" and FlightEconomics(airline, f, costs)[4] < 0
+        if perdidas:
+            texto = texto + " pierde €"
+        unassignedList.insert(END, texto)
+        if perdidas:
+            unassignedList.itemconfig(END, fg="#7f8c8d")    # en gris
         i = i + 1
     resultLabel.config(text="Algoritmo " + ultimoAlgoritmo + ": " + str(len(asignados)) +
                        " vuelos asignados y " + str(len(sinAsignar)) + " sin asignar")
@@ -54,35 +132,47 @@ def GetMaxDelay():
     return int(texto)
 
 
-def RunAlgorithm(letra):
+def RunAlgorithmButton(letra):
+    # Ejecuta el algoritmo indicado ("A", "B", "C" o "D") y muestra el resultado
     global ultimoAlgoritmo
     if len(airline.fleet) == 0 or len(airline.operations) == 0:
         messagebox.showwarning("Aviso", "Primero carga los aviones y los vuelos")
         return
-    if letra == "A":
-        AssignmentA(airline)
-    else:
-        AssignmentB(airline)
+    maxDelay = GetMaxDelay()
+    if maxDelay == -1:
+        return
+    if letra == "D" and costs == None:
+        messagebox.showerror("Error", "El algoritmo D necesita los costes.\n"
+                             "Cárgalos o escríbelos en 'Análisis de beneficios'.")
+        return
+    if letra == "D" and len(airline.airports) == 0:
+        messagebox.showwarning("Aviso", "El algoritmo D necesita los aeropuertos (tienen las tasas)")
+        return
+    RunAlgorithm(airline, letra, maxDelay, costs)
     ultimoAlgoritmo = letra
     ShowResults()
     ShowFlights()
 
 
 def AlgorithmAButton():
-    RunAlgorithm("A")
+    # Botón del algoritmo A
+    RunAlgorithmButton("A")
 
 
 def AlgorithmBButton():
-    RunAlgorithm("B")
-    
+    # Botón del algoritmo B
+    RunAlgorithmButton("B")
+
+
 def AlgorithmCButton():
     # Botón del algoritmo C
-    RunAlgorithm("C")
+    RunAlgorithmButton("C")
 
 
 def AlgorithmDButton():
     # Botón del algoritmo D
-    RunAlgorithm("D")
+    RunAlgorithmButton("D")
+
 
 # ---------------- Funciones de los aviones ----------------
 
@@ -95,6 +185,7 @@ def ShowAircrafts():
 
 
 def LoadAircraftsButton():
+    # Carga los aviones del fichero escrito en la casilla
     fleet = LoadAircrafts(aircraftFile.get())
     if len(fleet) == 0:
         messagebox.showerror("Error", "No se ha podido leer el fichero o no contiene aviones válidos\n"
@@ -104,6 +195,7 @@ def LoadAircraftsButton():
         ShowAircrafts()
         ClearResults()
         ShowFlights()
+        WarnIgnoredLines(aircraftFile.get(), len(fleet), "aviones")
 
 
 def SaveAircraftsButton():
@@ -143,6 +235,7 @@ def AddAircraftButton():
 
 
 def RemoveAircraftButton():
+    # Elimina el avión seleccionado en la lista
     seleccion = aircraftList.curselection()
     if len(seleccion) == 0:
         messagebox.showwarning("Aviso", "Selecciona un avión de la lista")
@@ -157,12 +250,15 @@ def RemoveAircraftButton():
 # ---------------- Funciones de los vuelos ----------------
 
 def ShowFlights():
+    # Vuelve a llenar la lista de la pantalla con los vuelos (y su avión, si lo tienen)
     flightList.delete(0, END)
     for f in airline.operations:
         if f.aircraft == "":
             avion = "-"
         else:
             avion = f.aircraft
+        if f.delay > 0:
+            avion = avion + " +" + str(f.delay) + "'"
         flightList.insert(END, f.ID + "  " + f.departureAirport + " " + f.departureTime +
                           " -> " + f.arrivalAirport + " " + f.arrivalTime +
                           "  " + str(f.passengers) + " pax  " + avion)
@@ -170,6 +266,7 @@ def ShowFlights():
 
 
 def LoadFlightsButton():
+    # Carga los vuelos del fichero escrito en la casilla
     flights = LoadFlights(flightFile.get())
     if len(flights) == 0:
         messagebox.showerror("Error", "No se ha podido leer el fichero o no contiene vuelos válidos")
@@ -178,6 +275,7 @@ def LoadFlightsButton():
         ClearResults()
         ShowFlights()
         WarnIgnoredLines(flightFile.get(), len(flights), "vuelos")
+
 
 def SaveFlightsButton():
     # Guarda los vuelos en el fichero escrito en la casilla.
@@ -222,6 +320,7 @@ def AddFlightButton():
 
 
 def RemoveFlightButton():
+    # Elimina el vuelo seleccionado en la lista
     seleccion = flightList.curselection()
     if len(seleccion) == 0:
         messagebox.showwarning("Aviso", "Selecciona un vuelo de la lista")
@@ -235,9 +334,11 @@ def RemoveFlightButton():
 # ---------------- Funciones de los aeropuertos ----------------
 
 def ShowAirports():
+    # Vuelve a llenar la lista de la pantalla con los aeropuertos
     airportList.delete(0, END)
     for a in airline.airports:
-        airportList.insert(END, a.code + "  " + str(round(a.latitude, 4)) + "  " + str(round(a.longitude, 4)))
+        airportList.insert(END, a.code + " " + str(round(a.latitude, 2)) + " " + str(round(a.longitude, 2)) +
+                           "  " + str(round(a.tax)) + "€")
     airportCount.config(text=str(len(airline.airports)) + " aeropuertos")
 
 
@@ -285,7 +386,9 @@ def AddAirportButton():
         for e in [codeEntry, latEntry, lonEntry, taxEntry]:
             e.delete(0, END)
 
+
 def RemoveAirportButton():
+    # Elimina el aeropuerto seleccionado en la lista
     seleccion = airportList.curselection()
     if len(seleccion) == 0:
         messagebox.showwarning("Aviso", "Selecciona un aeropuerto de la lista")
@@ -297,8 +400,9 @@ def RemoveAirportButton():
 # ---------------- Fin del día ----------------
 
 def EndOfDayButton():
+    # Guarda el fichero de aviones con el aeropuerto donde acaba cada uno el día
     if ultimoAlgoritmo == "":
-        messagebox.showwarning("Aviso", "Primero ejecuta el algoritmo A o el B")
+        messagebox.showwarning("Aviso", "Primero ejecuta uno de los algoritmos (A, B, C o D)")
         return
     try:
         SaveEndOfDay(airline, endFile.get())
@@ -312,6 +416,7 @@ def EndOfDayButton():
 # ---------------- Gráficos ----------------
 
 def PlotButton():
+    # Gráfico de vuelos programados en el aire en cada hora (versión 1)
     if len(airline.operations) == 0:
         messagebox.showwarning("Aviso", "Primero carga o añade algún vuelo")
     else:
@@ -336,7 +441,7 @@ def ComparisonButton():
 def CheckRoutes():
     # Comprueba que se pueden dibujar rutas. Devuelve True o False.
     if ultimoAlgoritmo == "":
-        messagebox.showwarning("Aviso", "Primero ejecuta el algoritmo A o el B")
+        messagebox.showwarning("Aviso", "Primero ejecuta uno de los algoritmos (A, B, C o D)")
         return False
     if len(airline.airports) == 0:
         messagebox.showwarning("Aviso", "Primero carga los aeropuertos (hacen falta sus coordenadas)")
@@ -345,6 +450,7 @@ def CheckRoutes():
 
 
 def ShowRoutes(callsign):
+    # Dibuja el mapa de rutas ("" = todos los aviones) y avisa si falta algún aeropuerto
     airline.name = nameEntry.get()
     if PlotRoutes(airline, callsign) == -1:
         messagebox.showwarning("Aviso", "Algún aeropuerto de las rutas no está en la lista "
@@ -352,6 +458,7 @@ def ShowRoutes(callsign):
 
 
 def RoutesSelectedButton():
+    # Mapa con las rutas del avión seleccionado en la lista de la flota
     if CheckRoutes():
         seleccion = aircraftList.curselection()
         if len(seleccion) == 0:
@@ -365,18 +472,10 @@ def RoutesSelectedButton():
 
 
 def RoutesAllButton():
+    # Mapa con las rutas de todos los aviones
     if CheckRoutes():
         ShowRoutes("")
 
-
-def KMLButton():
-    if CheckRoutes():
-        n = GenerateKML(airline, "", kmlFile.get())
-        if n == -1:
-            messagebox.showerror("Error", "No se ha podido crear el fichero")
-        else:
-            messagebox.showinfo("KML", str(n) + " rutas guardadas en " + kmlFile.get() +
-                                "\nÁbrelo con Google Earth para verlas sobre el mapa.")
 
 def OpenFile(filename):
     # Abre el fichero con el programa que el ordenador tiene asociado a ese tipo de
@@ -397,6 +496,7 @@ def OpenFile(filename):
     except:
         return -1
 
+
 def KMLButton():
     # Guarda las rutas en un fichero KML y lo abre directamente con Google Earth.
     # Si el ordenador no tiene Google Earth Pro, abre Google Earth en el navegador
@@ -414,6 +514,7 @@ def KMLButton():
                                 "ha abierto Google Earth en el navegador. Para ver las rutas: menú "
                                 "Proyectos > Abrir > Importar archivo KML desde el ordenador, y "
                                 "escoge este fichero.")
+
 
 # ---------------- Plan del día en PDF ----------------
 
@@ -446,6 +547,8 @@ def PDFButton():
     else:
         messagebox.showinfo("PDF", "Plan del día de " + callsign + " (" + str(n) +
                             " vuelos) guardado en " + filename)
+
+
 # ---------------- Ventana de beneficios ----------------
 
 def ReadCostsEntries():
@@ -751,22 +854,24 @@ def ReportButton():
     Button(abajo, text="Guardar informe", width=16, bg=VERDE, fg="white",
            command=SaveReportButton).pack(side=LEFT, padx=4)
 
-# ================= Ventana =================
+
+# ================= 3. Ventana principal =================
 
 window = Tk()
-window.title("Airline Management - Versión 2")
+window.title("Airline Management - Versión 4")
 FONDO = "#e8eef5"
 AZUL = "#1f4e79"
 VERDE = "#2e8b57"
 ROJO = "#c0392b"
 NARANJA = "#e67e22"
+MORADO = "#6c3483"
 window.configure(bg=FONDO)
 fuente = ("Arial", 10)
 fuenteLista = ("Courier", 10)
 fuenteMarco = ("Arial", 12, "bold")
 
 # Título y nombre de la aerolínea
-Label(window, text="✈  Gestión de la aerolínea", font=("Arial", 18, "bold"),
+Label(window, text="Gestión de la aerolínea", font=("Arial", 18, "bold"),
       bg=FONDO, fg=AZUL).grid(row=0, column=0, columnspan=3, pady=(8, 2))
 nameFrame = Frame(window, bg=FONDO)
 nameFrame.grid(row=1, column=0, columnspan=3)
@@ -788,7 +893,7 @@ Button(aircraftFrame, text="Cargar", width=10, bg=AZUL, fg="white",
 Button(aircraftFrame, text="Guardar", width=10, bg=AZUL, fg="white",
        command=SaveAircraftsButton).grid(row=1, column=2, pady=3)
 
-aircraftList = Listbox(aircraftFrame, width=38, height=10, font=fuenteLista, exportselection=False)
+aircraftList = Listbox(aircraftFrame, width=38, height=8, font=fuenteLista, exportselection=False)
 aircraftList.grid(row=2, column=0, columnspan=3, pady=3)
 aircraftCount = Label(aircraftFrame, text="0 aviones", font=fuente)
 aircraftCount.grid(row=3, column=0, columnspan=3)
@@ -824,7 +929,7 @@ Button(flightFrame, text="Cargar", width=10, bg=AZUL, fg="white",
 Button(flightFrame, text="Guardar", width=10, bg=AZUL, fg="white",
        command=SaveFlightsButton).grid(row=1, column=3, pady=3)
 
-flightList = Listbox(flightFrame, width=46, height=10, font=fuenteLista, exportselection=False)
+flightList = Listbox(flightFrame, width=46, height=8, font=fuenteLista, exportselection=False)
 flightList.grid(row=2, column=0, columnspan=4, pady=3)
 flightCount = Label(flightFrame, text="0 vuelos", font=fuente)
 flightCount.grid(row=3, column=0, columnspan=4)
@@ -866,7 +971,7 @@ Button(airportFrame, text="Cargar", width=8, bg=AZUL, fg="white",
 Button(airportFrame, text="Guardar", width=8, bg=AZUL, fg="white",
        command=SaveAirportsButton).grid(row=1, column=2, pady=3)
 
-airportList = Listbox(airportFrame, width=26, height=10, font=fuenteLista, exportselection=False)
+airportList = Listbox(airportFrame, width=27, height=8, font=fuenteLista, exportselection=False)
 airportList.grid(row=2, column=0, columnspan=3, pady=3)
 airportCount = Label(airportFrame, text="0 aeropuertos", font=fuente)
 airportCount.grid(row=3, column=0, columnspan=3)
@@ -880,6 +985,9 @@ latEntry.grid(row=5, column=1, columnspan=2)
 Label(airportFrame, text="Longitud:", font=fuente).grid(row=6, column=0, sticky=W)
 lonEntry = Entry(airportFrame, width=14)
 lonEntry.grid(row=6, column=1, columnspan=2)
+Label(airportFrame, text="Tasa (€):", font=fuente).grid(row=7, column=0, sticky=W)
+taxEntry = Entry(airportFrame, width=14)
+taxEntry.grid(row=7, column=1, columnspan=2)
 
 Button(airportFrame, text="Añadir", width=8, bg=VERDE, fg="white",
        command=AddAirportButton).grid(row=8, column=1, pady=4)
@@ -891,50 +999,79 @@ assignFrame = LabelFrame(window, text=" Asignación de aviones a vuelos ", font=
                          fg=AZUL, padx=8, pady=5)
 assignFrame.grid(row=3, column=0, columnspan=3, padx=6, pady=6, sticky=W + E)
 
-Button(assignFrame, text="Asignar con algoritmo A\n(1 vuelo por avión)", width=22, bg=AZUL, fg="white",
-       command=AlgorithmAButton).grid(row=0, column=0, padx=4, pady=3)
-Button(assignFrame, text="Asignar con algoritmo B\n(hasta 2 vuelos por avión)", width=22, bg=AZUL,
-       fg="white", command=AlgorithmBButton).grid(row=1, column=0, padx=4, pady=3)
+# Columna izquierda: algoritmos, retraso máximo y fichero de fin del día
+algFrame = Frame(assignFrame)
+algFrame.grid(row=0, column=0, rowspan=3, padx=4, sticky=N)
+Button(algFrame, text="Algoritmo A  (1 vuelo por avión)", width=30, bg=AZUL, fg="white",
+       command=AlgorithmAButton).pack(pady=2)
+Button(algFrame, text="Algoritmo B  (hasta 2 vuelos)", width=30, bg=AZUL, fg="white",
+       command=AlgorithmBButton).pack(pady=2)
+Button(algFrame, text="Algoritmo C  (2 vuelos + retrasos)", width=30, bg=AZUL, fg="white",
+       command=AlgorithmCButton).pack(pady=2)
+Button(algFrame, text="Algoritmo D  (C + máximo beneficio)", width=30, bg=MORADO, fg="white",
+       command=AlgorithmDButton).pack(pady=2)
+delayFrame = Frame(algFrame)
+delayFrame.pack(pady=2)
+Label(delayFrame, text="Retraso máximo en C y D (min):", font=fuente).pack(side=LEFT)
+delayEntry = Entry(delayFrame, width=6)
+delayEntry.insert(0, "120")
+delayEntry.pack(side=LEFT, padx=3)
+Label(algFrame, text="Fichero fin del día:", font=fuente).pack(pady=(6, 0))
+endFile = Entry(algFrame, width=26)
+endFile.insert(0, "Aircrafts_next_day.txt")
+endFile.pack()
+Button(algFrame, text="Guardar flota al final del día", width=30, bg=VERDE, fg="white",
+       command=EndOfDayButton).pack(pady=3)
+
+# Centro: resultados
 resultLabel = Label(assignFrame, text="Todavía no se ha ejecutado ningún algoritmo",
                     font=("Arial", 10, "bold"), fg=AZUL)
 resultLabel.grid(row=0, column=1, columnspan=2)
-
-Label(assignFrame, text="Vuelos asignados", font=fuente).grid(row=1, column=1)
+Label(assignFrame, text="Vuelos asignados (en rojo los retrasados)", font=fuente).grid(row=1, column=1)
 Label(assignFrame, text="Vuelos sin asignar", font=fuente).grid(row=1, column=2)
-assignedList = Listbox(assignFrame, width=38, height=7, font=fuenteLista, exportselection=False)
-assignedList.grid(row=2, column=1, rowspan=4, padx=4)
-unassignedList = Listbox(assignFrame, width=38, height=7, font=fuenteLista, exportselection=False)
-unassignedList.grid(row=2, column=2, rowspan=4, padx=4)
+assignedList = Listbox(assignFrame, width=40, height=10, font=fuenteLista, exportselection=False)
+assignedList.grid(row=2, column=1, padx=4)
+unassignedList = Listbox(assignFrame, width=40, height=10, font=fuenteLista, exportselection=False)
+unassignedList.grid(row=2, column=2, padx=4)
 
-# Fichero de fin del día
-endFrame = Frame(assignFrame)
-endFrame.grid(row=2, column=0, pady=3)
-Label(endFrame, text="Fichero fin del día:", font=fuente).pack()
-endFile = Entry(endFrame, width=22)
-endFile.insert(0, "Aircrafts_next_day.txt")
-endFile.pack()
-Button(assignFrame, text="Guardar flota al final del día", width=22, bg=VERDE, fg="white",
-       command=EndOfDayButton).grid(row=3, column=0, pady=3)
-
-# Botones de gráficos
+# Derecha: gráficos, PDF y beneficios
 graphFrame = Frame(assignFrame)
-graphFrame.grid(row=0, column=3, rowspan=6, padx=8)
-Label(graphFrame, text="Gráficos", font=("Arial", 10, "bold"), fg=AZUL).pack()
-Button(graphFrame, text="Vuelos programados por hora", width=26, bg=NARANJA, fg="white",
+graphFrame.grid(row=0, column=3, rowspan=3, padx=8, sticky=N)
+Button(graphFrame, text="Análisis de beneficios", width=28, bg=VERDE, fg="white",
+       font=("Arial", 10, "bold"), command=OpenBenefitsWindow).pack(pady=2)
+Button(graphFrame, text="PDF plan del avión seleccionado", width=28, bg=VERDE, fg="white",
+       font=("Arial", 10, "bold"), command=PDFButton).pack(pady=2)
+Label(graphFrame, text="Gráficos", font=("Arial", 10, "bold"), fg=AZUL).pack(pady=(6, 0))
+Button(graphFrame, text="Vuelos programados por hora", width=28, bg=NARANJA, fg="white",
        command=PlotButton).pack(pady=2)
-Button(graphFrame, text="Comparar algoritmos A y B", width=26, bg=NARANJA, fg="white",
+Button(graphFrame, text="Comparar algoritmos A, B, C y D", width=28, bg=NARANJA, fg="white",
        command=ComparisonButton).pack(pady=2)
-Button(graphFrame, text="Rutas del avión seleccionado", width=26, bg=NARANJA, fg="white",
+Button(graphFrame, text="Rutas del avión seleccionado", width=28, bg=NARANJA, fg="white",
        command=RoutesSelectedButton).pack(pady=2)
-Button(graphFrame, text="Rutas de todos los aviones", width=26, bg=NARANJA, fg="white",
+Button(graphFrame, text="Rutas de todos los aviones", width=28, bg=NARANJA, fg="white",
        command=RoutesAllButton).pack(pady=2)
-kmlFile = Entry(graphFrame, width=26)
+kmlFile = Entry(graphFrame, width=28)
 kmlFile.insert(0, "rutas.kml")
-kmlFile.pack(pady=(6, 0))
-Button(graphFrame, text="Exportar rutas a Google Earth", width=26, bg=NARANJA, fg="white",
+kmlFile.pack(pady=(4, 0))
+Button(graphFrame, text="Ver rutas en Google Earth", width=28, bg=NARANJA, fg="white",
        command=KMLButton).pack(pady=2)
 
+# ---------- Funciones extra (versión 4) ----------
+extraFrame = LabelFrame(window, text=" Funciones extra ", font=fuenteMarco, fg=MORADO, padx=8, pady=5)
+extraFrame.grid(row=4, column=0, columnspan=3, padx=6, pady=(0, 6), sticky=W + E)
+Button(extraFrame, text="Ocupación de la flota (Gantt)", width=26, bg=MORADO, fg="white",
+       command=GanttButton).pack(side=LEFT, padx=4)
+Button(extraFrame, text="¿Dónde faltan aviones?", width=22, bg=MORADO, fg="white",
+       command=MissingAircraftButton).pack(side=LEFT, padx=4)
+Button(extraFrame, text="Informe de vuelos y CO2", width=22, bg=MORADO, fg="white",
+       command=ReportButton).pack(side=LEFT, padx=4)
+Label(extraFrame, text="   Simular", font=fuente).pack(side=LEFT)
+daysEntry = Entry(extraFrame, width=4)
+daysEntry.insert(0, "7")
+daysEntry.pack(side=LEFT, padx=3)
+Button(extraFrame, text="días seguidos", width=14, bg=MORADO, fg="white",
+       command=SimulationButton).pack(side=LEFT, padx=4)
+Label(extraFrame, text="(usan el último algoritmo ejecutado)", font=("Arial", 9),
+      fg="gray").pack(side=LEFT, padx=6)
+
 window.mainloop()
-
-
-
