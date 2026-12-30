@@ -655,7 +655,7 @@ def PrintBenefits(resultados):
         i = i + 1
 
 
-ef PlotBenefits(airline, costs, maxDelay):
+def PlotBenefits(airline, costs, maxDelay):
     # Gráfico de barras con ingresos, costes y beneficio de cada algoritmo
     r = CompareBenefits(airline, costs, maxDelay)
     letras = ["A", "B", "C", "D"]
