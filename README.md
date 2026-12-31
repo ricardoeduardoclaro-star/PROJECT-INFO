@@ -1,7 +1,7 @@
 # PROJECT-AIRLINE ## 
 
 ### Versió 1:
-Serveix per començar el projecte i muntar tota la base de codi per gestionar la informació bàsica d'una aerolínia. El que fem és crear les classes principals per guardar la informació dels avions (amb el seu indicatiu, model i capacitat) i dels vols (amb codis d'aeroports, hores i passatgers). També fem funcions per llegir i desar tota aquesta informació des de fitxers de text, fent que el programa s'ocupi de gestionar errors si alguna línia està mal escrita. Per acabar, tot això es connecta amb una interfície gràfica senzilla feta amb tkinter i s'afegeix un gràfic de barres per veure quants vols hi ha a l'aire a cada hora del dia.
+Creem les classes principals per guardar la informació dels avions (amb el seu indicatiu, model i capacitat) i dels vols (amb codis d'aeroports, hores i passatgers). També fem funcions per llegir i desar tota aquesta informació des de fitxers de text. Per acabar, tot això es connecta amb un plot gràfic senzilla amb un gràfic de barres per veure quants vols hi ha a l'aire a cada hora del dia.
 
 Link video: https://youtu.be/l8QPDRwiWh4
 
